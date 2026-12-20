@@ -1,0 +1,501 @@
+{
+ "catalogo": [
+  {
+   "id": "CL-LCH-001",
+   "marca": "Colun",
+   "grasa": "entera",
+   "lactosa": false,
+   "linea": "natural",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": null,
+   "envaseCandidato": "Mid",
+   "ean": "7802920777542",
+   "estadoEan": "candidato",
+   "fuentes": [
+    {
+     "nombre": "Índice de COLUN",
+     "url": "https://www.colun.cl/productos/categoria/detalle/leche-colun-entera-1-lt"
+    },
+    {
+     "nombre": "SKU de Eltit",
+     "url": "https://super.eltit.cl/products/leche-colun-1lt-base-natural"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-002",
+   "marca": "Colun",
+   "grasa": "entera",
+   "lactosa": false,
+   "linea": "natural",
+   "ml": 200,
+   "unidades": 1,
+   "envase": null,
+   "ean": "7802920801858",
+   "estadoEan": "documentado",
+   "fuentes": [
+    {
+     "nombre": "Ficha de COLUN",
+     "url": "https://www.colun.cl/marca/productos/categoria/detalle/leche-colun-entera-200-ml"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-003",
+   "marca": "Colun",
+   "grasa": "semidescremada",
+   "lactosa": false,
+   "linea": "natural",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": "Mid",
+   "ean": "7802920000091",
+   "estadoEan": "documentado",
+   "fuentes": [
+    {
+     "nombre": "Ficha de COLUN",
+     "url": "https://www.colun.cl/marca/productos/categoria/detalle/leche-colun-semi-descremada-blanca-1-lt"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-004",
+   "marca": "Colun",
+   "grasa": "semidescremada",
+   "lactosa": false,
+   "linea": "natural",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": "Edge",
+   "ean": "7802920007564",
+   "estadoEan": "documentado",
+   "fuentes": [
+    {
+     "nombre": "Ficha de COLUN",
+     "url": "https://www.colun.cl/marca/productos/categoria/detalle/leche-colun-semi-descremada-blanca-1-lt-edge"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-005",
+   "marca": "Colun",
+   "grasa": "descremada",
+   "lactosa": false,
+   "linea": "natural",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": null,
+   "envaseCandidato": "Mid",
+   "ean": "7802920000084",
+   "estadoEan": "candidato",
+   "fuentes": [
+    {
+     "nombre": "Índice de COLUN",
+     "url": "https://www.colun.cl/marca/productos/categoria/detalle/leche-colun-descremada-1-lt"
+    },
+    {
+     "nombre": "SKU de Eltit",
+     "url": "https://super.eltit.cl/products/leche-colun-1lt-base-descremada"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-006",
+   "marca": "Colun",
+   "grasa": "entera",
+   "lactosa": true,
+   "linea": "sin lactosa",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": null,
+   "envaseCandidato": "Mid",
+   "ean": "7802920009315",
+   "estadoEan": "candidato",
+   "fuentes": [
+    {
+     "nombre": "Índice de COLUN",
+     "url": "https://www.colun.cl/productos/categoria/detalle/leche-colun-entera-sin-lactosa-1-lt"
+    },
+    {
+     "nombre": "PayRight (secundaria)",
+     "url": "https://payright.cl/producto/leche-sin-lactosa-entera-colun-1-l"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-007",
+   "marca": "Colun",
+   "grasa": "semidescremada",
+   "lactosa": true,
+   "linea": "sin lactosa",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": "Mid",
+   "ean": "7802920009322",
+   "estadoEan": "documentado",
+   "fuentes": [
+    {
+     "nombre": "Ficha de COLUN",
+     "url": "https://www.colun.cl/marca/productos/categoria/detalle/leche-colun-semi-descremada-sin-lactosa-1-lt"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-008",
+   "marca": "Colun",
+   "grasa": "semidescremada",
+   "lactosa": true,
+   "linea": "sin lactosa",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": "Edge",
+   "ean": "7802920007410",
+   "estadoEan": "documentado",
+   "fuentes": [
+    {
+     "nombre": "Ficha de COLUN",
+     "url": "https://www.colun.cl/marca/productos/categoria/detalle/leche-colun-semi-descremada-sin-lactosa-1-lt-edge"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-009",
+   "marca": "Colun",
+   "grasa": "descremada",
+   "lactosa": true,
+   "linea": "sin lactosa",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": "Mid",
+   "ean": "7802920009339",
+   "estadoEan": "documentado",
+   "fuentes": [
+    {
+     "nombre": "Ficha de COLUN",
+     "url": "https://www.colun.cl/marca/productos/categoria/detalle/leche-colun-descremada-sin-lactosa-1-lt"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-010",
+   "marca": "Colun",
+   "grasa": "descremada",
+   "lactosa": true,
+   "linea": "sin lactosa",
+   "ml": 200,
+   "unidades": 1,
+   "envase": null,
+   "envaseCandidato": "Leaf",
+   "ean": "7802920009636",
+   "estadoEan": "candidato",
+   "fuentes": [
+    {
+     "nombre": "Índice de COLUN",
+     "url": "https://www.colun.cl/marca/productos/categoria/detalle/leche-colun-descremada-sin-lactosa-200-ml"
+    },
+    {
+     "nombre": "Super81",
+     "url": "https://super81.cl/product/leche-colun-descremada-s-lact-200ml/"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-011",
+   "marca": "Soprole",
+   "grasa": "entera",
+   "lactosa": false,
+   "linea": "natural",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": null,
+   "ean": null,
+   "estadoEan": null,
+   "fuentes": [
+    {
+     "nombre": "Ficha de Soprole",
+     "url": "https://www.soprole.cl/productos/categorias/subcategorias/producto-detalle/leches-liquidas/leche-entera-1l"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-012",
+   "marca": "Soprole",
+   "grasa": "entera",
+   "lactosa": false,
+   "linea": "natural",
+   "ml": 200,
+   "unidades": 1,
+   "envase": null,
+   "ean": null,
+   "estadoEan": null,
+   "fuentes": [
+    {
+     "nombre": "Ficha de Soprole",
+     "url": "https://www.soprole.cl/productos/categorias/subcategorias/producto-detalle/leches-liquidas/leche-entera-200-ml"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-013",
+   "marca": "Soprole",
+   "grasa": "semidescremada",
+   "lactosa": false,
+   "linea": "natural",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": null,
+   "ean": null,
+   "estadoEan": null,
+   "fuentes": [
+    {
+     "nombre": "Ficha de Soprole",
+     "url": "https://www.soprole.cl/productos/categorias/subcategorias/producto-detalle/leches-liquidas/leche-semidescremada-1l"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-014",
+   "marca": "Soprole",
+   "grasa": "semidescremada",
+   "lactosa": false,
+   "linea": "natural",
+   "ml": 200,
+   "unidades": 1,
+   "envase": null,
+   "ean": null,
+   "estadoEan": null,
+   "fuentes": [
+    {
+     "nombre": "Ficha de Soprole",
+     "url": "https://www.soprole.cl/productos/categorias/subcategorias/producto-detalle/leches-liquidas/leche-semidescremada-200-ml"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-015",
+   "marca": "Soprole",
+   "grasa": "descremada",
+   "lactosa": false,
+   "linea": "natural",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": null,
+   "ean": null,
+   "estadoEan": null,
+   "fuentes": [
+    {
+     "nombre": "Ficha de Soprole",
+     "url": "https://www.soprole.cl/productos/categorias/subcategorias/producto-detalle/leches-liquidas/leche-descremada-1l"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-016",
+   "marca": "Soprole",
+   "grasa": "entera",
+   "lactosa": false,
+   "linea": "cremosa",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": null,
+   "ean": null,
+   "estadoEan": null,
+   "fuentes": [
+    {
+     "nombre": "Ficha de Soprole",
+     "url": "https://www.soprole.cl/productos/categorias/subcategorias/producto-detalle/leches-liquidas/leche-cremosa-1l"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-017",
+   "marca": "Soprole",
+   "grasa": "entera",
+   "lactosa": true,
+   "linea": "zerolacto",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": null,
+   "ean": null,
+   "estadoEan": null,
+   "fuentes": [
+    {
+     "nombre": "Ficha de Soprole",
+     "url": "https://www.soprole.cl/productos/categorias/subcategorias/producto-detalle/leches-liquidas/leche-zerolacto-entera-1l"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-018",
+   "marca": "Soprole",
+   "grasa": "semidescremada",
+   "lactosa": true,
+   "linea": "zerolacto",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": null,
+   "ean": null,
+   "estadoEan": null,
+   "fuentes": [
+    {
+     "nombre": "Ficha de Soprole",
+     "url": "https://www.soprole.cl/productos/categorias/subcategorias/producto-detalle/leches-liquidas/leche-zerolacto-semidescremada-1l"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-019",
+   "marca": "Soprole",
+   "grasa": "descremada",
+   "lactosa": true,
+   "linea": "zerolacto",
+   "ml": 1000,
+   "unidades": 1,
+   "envase": null,
+   "ean": null,
+   "estadoEan": null,
+   "fuentes": [
+    {
+     "nombre": "Ficha de Soprole",
+     "url": "https://www.soprole.cl/productos/categorias/subcategorias/producto-detalle/leches-liquidas/leche-zerolacto-descremada-1l"
+    }
+   ]
+  },
+  {
+   "id": "CL-LCH-020",
+   "marca": "Colun",
+   "grasa": "semidescremada",
+   "lactosa": false,
+   "linea": "natural",
+   "sabor": "vainilla",
+   "ml": 200,
+   "unidades": 6,
+   "envase": null,
+   "ean": null,
+   "estadoEan": null,
+   "packTienda": true,
+   "fuentes": [
+    {
+     "nombre": "Santa Isabel",
+     "url": "https://www.santaisabel.cl/pack-leche-colun-vainilla-200-cc-6-unid/p"
+    }
+   ]
+  }
+ ],
+ "observaciones": [
+  {
+   "tienda": "Super81",
+   "grupo": "Super81",
+   "para": [
+    "CL-LCH-008"
+   ],
+   "identidad": "mismo_ean",
+   "ean": "7802920007410",
+   "titulo": "Leche Colun S/Lactosa S/Descrem Tapa 1Lt",
+   "url": "https://super81.cl/product/leche-colun-s-lactosa-s-descrem-tapa-1lt/"
+  },
+  {
+   "tienda": "Distribuidora Cheamado",
+   "grupo": "Distribuidora Cheamado",
+   "para": [
+    "CL-LCH-008"
+   ],
+   "identidad": "mismo_ean",
+   "ean": "7802920007410",
+   "titulo": "Leche Semidescremada Sin Lactosa Colun 1 L",
+   "url": "https://distribuidoracheamado.cl/productos/602"
+  },
+  {
+   "tienda": "Santa Isabel",
+   "grupo": "Cencosud",
+   "para": [
+    "CL-LCH-007",
+    "CL-LCH-008"
+   ],
+   "identidad": "ambigua",
+   "titulo": "Leche Sin Lactosa Colun Semidescremada 1 L",
+   "url": "https://www.santaisabel.cl/leche-semidescremada-sin-lactosa-1-l/p",
+   "nota": "La ficha consultada no distingue entre Mid y Edge. Falta confirmar el envase para comparar."
+  },
+  {
+   "tienda": "Santa Isabel",
+   "grupo": "Cencosud",
+   "para": [
+    "CL-LCH-003",
+    "CL-LCH-004"
+   ],
+   "identidad": "ambigua",
+   "titulo": "Leche Colun Semidescremada 1 L",
+   "url": "https://www.santaisabel.cl/leche-colun-semi-descremada-1-litro/p",
+   "nota": "Falta el formato de envase. No se fusionan Mid y Edge."
+  },
+  {
+   "tienda": "Jumbo",
+   "grupo": "Cencosud",
+   "para": [
+    "CL-LCH-011"
+   ],
+   "identidad": "candidato",
+   "titulo": "Leche Soprole Entera Natural 1 L",
+   "url": "https://www.jumbo.cl/leche-soprole-natural-1-litro/p",
+   "nota": "Marca, variante, litro y unidad coinciden. Falta corroborar GTIN."
+  },
+  {
+   "tienda": "Lider",
+   "grupo": "Walmart Chile",
+   "para": [
+    "CL-LCH-011"
+   ],
+   "identidad": "candidato",
+   "titulo": "Leche Entera Natural, 1 L",
+   "url": "https://super.lider.cl/ip/00780290000130",
+   "nota": "Un número en la URL no es evidencia suficiente del GTIN."
+  },
+  {
+   "tienda": "Santa Isabel",
+   "grupo": "Cencosud",
+   "para": [
+    "CL-LCH-011"
+   ],
+   "identidad": "candidato",
+   "titulo": "Leche Soprole Entera Natural 1 L",
+   "url": "https://www.santaisabel.cl/leche-soprole-natural-1-litro/p",
+   "nota": "Mismo grupo que Jumbo: no cuenta como corroboración independiente."
+  },
+  {
+   "tienda": "Jumbo",
+   "grupo": "Cencosud",
+   "para": [
+    "CL-LCH-016"
+   ],
+   "identidad": "candidato",
+   "titulo": "Soprole Entera Cremosa 1 L",
+   "url": "https://www.jumbo.cl/leche-entera-4-5-mg-soprole-1l-1881647/p",
+   "nota": "Descartada como sustituto de CL-LCH-011 por variante Cremosa."
+  },
+  {
+   "tienda": "Jumbo",
+   "grupo": "Cencosud",
+   "para": [
+    "CL-LCH-017"
+   ],
+   "identidad": "candidato",
+   "titulo": "Soprole Sin Lactosa Entera 1 L",
+   "url": "https://www.jumbo.cl/leche-s-l-entera-soprole-zerolacto-1lt-1950864/p",
+   "nota": "Descartada como sustituto de CL-LCH-011 por línea Zerolacto."
+  }
+ ],
+ "fueraDeRecuento": [
+  {
+   "ean": "7802920007557",
+   "descripcion": "Colun entera natural 1 L, caja Edge",
+   "url": "https://www.colun.cl/productos/categoria/detalle/leche-colun-entera-1-lt-edge"
+  },
+  {
+   "ean": "7802920007397",
+   "descripcion": "Colun entera sin lactosa 1 L, caja Edge",
+   "url": "https://www.colun.cl/productos/categoria/detalle/leche-colun-entera-sin-lactosa-1-lt-edge"
+  }
+ ]
+}

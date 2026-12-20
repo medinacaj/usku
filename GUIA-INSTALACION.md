@@ -1,0 +1,84 @@
+# USKU · Cómo instalarlo en tu hosting (cPanel)
+
+Tiempo estimado: 15 minutos. No necesitas saber programar.
+
+## Lo que necesitas
+
+- Acceso a cPanel de tu hosting.
+- El archivo **USKU-v0.2-hosting.zip**.
+- PHP 7.4 o superior (casi todos los hostings lo tienen; se revisa en cPanel → «Seleccionar versión de PHP» o «MultiPHP Manager»).
+
+## Paso 1 · Subir los archivos
+
+1. Entra a cPanel y abre **Administrador de archivos**.
+2. Entra a la carpeta **public_html**.
+   - Si quieres que USKU quede en `tudominio.cl/usku`, crea dentro una carpeta llamada `usku` y entra en ella.
+   - Si quieres usar un subdominio (por ejemplo `usku.tudominio.cl`), créalo primero en cPanel → **Dominios** y entra a la carpeta que te indique.
+3. Pulsa **Cargar** y sube `USKU-v0.2-hosting.zip`.
+4. Vuelve a la carpeta, haz clic derecho sobre el zip y elige **Extraer**. Luego borra el zip.
+5. Deben quedar a la vista: `index.php`, `install.php`, y las carpetas `admin`, `api`, `assets` e `inc`. Si quedaron dentro de otra carpeta `usku`, muévelas un nivel arriba.
+
+## Paso 2 · Crear la base de datos
+
+1. En cPanel abre **Bases de datos MySQL** (o «Asistente de bases de datos MySQL»).
+2. Crea una base de datos, por ejemplo `usku`. cPanel le agrega tu prefijo: quedará como `micuenta_usku`. **Anota el nombre completo.**
+3. Crea un usuario, por ejemplo `uskuadmin`, con una contraseña fuerte (usa el generador). Quedará como `micuenta_uskuadmin`. **Anota el usuario y la contraseña.**
+4. En «Agregar usuario a la base de datos», elige ese usuario y esa base, pulsa **Agregar** y marca **Todos los privilegios**.
+
+## Paso 3 · Ejecutar el instalador
+
+1. Abre en el navegador `https://tudominio.cl/usku/install.php` (o la dirección donde lo subiste).
+2. Completa:
+   - **Servidor:** deja `localhost`.
+   - **Nombre de la base, usuario y contraseña:** los que anotaste en el paso 2.
+   - **Tu cuenta del panel:** tu nombre, tu correo y una contraseña de al menos 10 caracteres. Con esto entrarás al panel.
+3. Pulsa **Instalar**. Verás «Instalación lista».
+4. **Importante:** vuelve al Administrador de archivos y **borra `install.php`**.
+
+## Paso 4 · Usarlo
+
+- **Sitio público:** `https://tudominio.cl/usku/`
+- **Panel de administración:** `https://tudominio.cl/usku/admin/`
+- **API de consulta:** `https://tudominio.cl/usku/api/v1/productos.php?ean=7802920007410`
+
+El sitio queda marcado para que Google no lo indexe mientras sea un piloto.
+
+## Qué puedes hacer en el panel
+
+| Sección | Para qué sirve |
+| --- | --- |
+| Inicio | Resumen y tareas pendientes. |
+| Productos | Agregar o corregir presentaciones (marca, tipo, volumen, envase, EAN y fuentes). |
+| Tiendas | Registrar fichas de tiendas. Solo las que declaran **el mismo EAN** se comparan. |
+| Precios | Cargar precios verificados uno a uno o con un CSV (hay plantilla). Cada precio lleva fecha, comuna y enlace. |
+| Historial | Todo cambio queda registrado con fecha, persona y motivo. |
+| Cuenta | Cambiar tu contraseña y dar o quitar acceso a otras personas. |
+
+Para cargar precios desde Excel: descarga la plantilla en **Precios**, complétala y guárdala como «CSV UTF-8». La fecha va como `2026-12-20 10:30`.
+
+## Respaldo
+
+En **Inicio** del panel → «Descargar respaldo (JSON)». Hazlo antes de cambios grandes. Además, la mayoría de los hostings respaldan la base de datos en cPanel → **Copias de seguridad**.
+
+## Recuperar acceso si olvidas la contraseña
+
+1. En el Administrador de archivos, dentro de `inc`, cambia el nombre de `config.php` a `config.old.php`.
+2. Vuelve a subir `install.php` (está en el zip) y ábrelo.
+3. Usa **los mismos datos de base** y **el mismo correo** con una contraseña nueva. Tus productos, tiendas y precios no se borran.
+4. Borra `install.php` y `inc/config.old.php`.
+
+## Problemas comunes
+
+| Mensaje | Solución |
+| --- | --- |
+| «No se pudo conectar a la base de datos» | Revisa el nombre completo con prefijo, el usuario y que esté asignado a la base con todos los privilegios. |
+| «La carpeta inc no permite escribir» | En el Administrador de archivos, clic derecho en `inc` → Permisos → 755. |
+| Página en blanco o error 500 | Cambia la versión de PHP a 8.1 o superior en cPanel. |
+| El sitio muestra la página del instalador | Falta el archivo `inc/config.php`: vuelve a ejecutar el paso 3. |
+
+## Seguridad
+
+- Borra `install.php` después de instalar.
+- No compartas `inc/config.php`: contiene la contraseña de la base.
+- La carpeta `inc` está bloqueada para el navegador mediante `.htaccess`.
+- Activa HTTPS (certificado SSL gratuito en cPanel → **SSL/TLS Status** o **Let's Encrypt**).

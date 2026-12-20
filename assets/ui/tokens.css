@@ -1,0 +1,55 @@
+/* USKU 1.0.0 · 20 dic 2026 */
+@font-face{font-family:"DM Sans";font-style:normal;font-weight:400;font-display:swap;src:url("../fuentes/DMSans_400Regular.ttf") format("truetype")}
+@font-face{font-family:"DM Sans";font-style:normal;font-weight:700;font-display:swap;src:url("../fuentes/DMSans_700Bold.ttf") format("truetype")}
+@font-face{font-family:"Bodoni Moda";font-style:italic;font-weight:400;font-display:swap;src:url("../fuentes/BodoniModa_400Regular_Italic.ttf") format("truetype")}
+@font-face{font-family:"Manrope";font-style:normal;font-weight:700;font-display:swap;src:url("../fuentes/Manrope_700Bold.ttf") format("truetype")}
+@font-face{font-family:"Manrope";font-style:normal;font-weight:400;font-display:swap;src:url("../fuentes/Manrope_400Regular.ttf") format("truetype")}
+@font-face{font-family:"DM Mono";font-style:normal;font-weight:400;font-display:swap;src:url("../fuentes/DMMono_400Regular.ttf") format("truetype")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:700;font-display:swap;src:url("../fuentes/Inter_700Bold.ttf") format("truetype")}
+:root{
+  --usku-color-ivory:#F7F6F1;
+  --usku-color-ink:#1C1C1B;
+  --usku-color-accent:#EC4B23;
+  --usku-color-action:#BF3814;
+  --usku-color-muted:#62615C;
+  --usku-color-white:#FFFFFF;
+  --usku-color-panel:#EDEBE3;
+  --usku-color-line:#D8D6CD;
+  --usku-color-paper:#FCFBF8;
+  --usku-color-neutral:#ECEBE5;
+  --usku-color-success:#1B664C;
+  --usku-color-success-bg:#DEEAE0;
+  --usku-color-review:#8A5715;
+  --usku-color-review-bg:#FCE9CA;
+  --usku-color-info:#3C557B;
+  --usku-color-info-bg:#E0E7F1;
+  --usku-font-heading:"Manrope", sans-serif;
+  --usku-font-body:"DM Sans", sans-serif;
+  --usku-font-editorial:"Bodoni Moda", Georgia, serif;
+  --usku-font-code:"DM Mono", monospace;
+  --usku-font-signature:"Inter", sans-serif;
+  --usku-space-4:4px;
+  --usku-space-8:8px;
+  --usku-space-12:12px;
+  --usku-space-16:16px;
+  --usku-space-20:20px;
+  --usku-space-24:24px;
+  --usku-space-32:32px;
+  --usku-space-40:40px;
+  --usku-space-48:48px;
+  --usku-space-64:64px;
+  --usku-radius-card:22px;
+  --usku-radius-compact:15px;
+  --usku-radius-pill:999px;
+  --usku-size-content:1076px;
+  --usku-size-target:44px;
+  --usku-size-hero:78px;
+  --usku-size-editorial:99px;
+  --usku-size-body:17px;
+  --usku-size-label:12px;
+  --usku-size-button:16px;
+  --usku-size-search:77px;
+  --usku-size-cta:57px;
+  --usku-size-logo:122px;
+  --usku-size-logo-mobile:83px;
+}

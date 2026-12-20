@@ -1,0 +1,94 @@
+CREATE TABLE IF NOT EXISTS usuarios (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(190) NOT NULL UNIQUE,
+  nombre VARCHAR(120) NOT NULL,
+  pass_hash VARCHAR(255) NOT NULL,
+  creado DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS productos (
+  id VARCHAR(20) PRIMARY KEY,
+  marca VARCHAR(80) NOT NULL,
+  grasa VARCHAR(30) NOT NULL,
+  linea VARCHAR(30) NOT NULL,
+  lactosa TINYINT(1) NOT NULL DEFAULT 0,
+  sabor VARCHAR(60) NULL,
+  ml INT UNSIGNED NOT NULL,
+  unidades INT UNSIGNED NOT NULL DEFAULT 1,
+  envase VARCHAR(20) NULL,
+  envase_candidato VARCHAR(20) NULL,
+  ean VARCHAR(14) NULL,
+  estado_ean VARCHAR(20) NULL,
+  pack_tienda TINYINT(1) NOT NULL DEFAULT 0,
+  activo TINYINT(1) NOT NULL DEFAULT 1,
+  actualizado DATETIME NOT NULL,
+  UNIQUE KEY uq_ean (ean)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS fuentes (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  producto_id VARCHAR(20) NOT NULL,
+  nombre VARCHAR(120) NOT NULL,
+  url VARCHAR(500) NOT NULL,
+  orden INT NOT NULL DEFAULT 0,
+  KEY k_prod (producto_id),
+  CONSTRAINT fk_fuente_prod FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ofertas (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  tienda VARCHAR(120) NOT NULL,
+  grupo VARCHAR(120) NOT NULL,
+  identidad VARCHAR(20) NOT NULL,
+  ean VARCHAR(14) NULL,
+  titulo VARCHAR(255) NOT NULL,
+  url VARCHAR(500) NOT NULL,
+  nota VARCHAR(500) NULL,
+  actualizado DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS oferta_productos (
+  oferta_id INT UNSIGNED NOT NULL,
+  producto_id VARCHAR(20) NOT NULL,
+  PRIMARY KEY (oferta_id, producto_id),
+  CONSTRAINT fk_op_oferta FOREIGN KEY (oferta_id) REFERENCES ofertas(id) ON DELETE CASCADE,
+  CONSTRAINT fk_op_prod FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS precios (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  oferta_id INT UNSIGNED NOT NULL,
+  producto_id VARCHAR(20) NOT NULL,
+  precio_clp INT UNSIGNED NOT NULL,
+  tipo VARCHAR(20) NOT NULL DEFAULT 'normal',
+  stock VARCHAR(20) NOT NULL DEFAULT 'sin_dato',
+  comuna VARCHAR(80) NOT NULL,
+  capturado DATETIME NOT NULL,
+  fuente_url VARCHAR(500) NOT NULL,
+  despacho VARCHAR(255) NULL,
+  usuario_id INT UNSIGNED NULL,
+  creado DATETIME NOT NULL,
+  KEY k_prod (producto_id, capturado),
+  CONSTRAINT fk_precio_oferta FOREIGN KEY (oferta_id) REFERENCES ofertas(id) ON DELETE CASCADE,
+  CONSTRAINT fk_precio_prod FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS referencias_externas (
+  ean VARCHAR(14) PRIMARY KEY,
+  descripcion VARCHAR(255) NOT NULL,
+  url VARCHAR(500) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS historial (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  usuario_id INT UNSIGNED NULL,
+  usuario_nombre VARCHAR(120) NOT NULL,
+  entidad VARCHAR(30) NOT NULL,
+  entidad_id VARCHAR(40) NOT NULL,
+  accion VARCHAR(20) NOT NULL,
+  motivo VARCHAR(500) NOT NULL,
+  antes MEDIUMTEXT NULL,
+  despues MEDIUMTEXT NULL,
+  fecha DATETIME NOT NULL,
+  KEY k_fecha (fecha)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

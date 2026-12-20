@@ -1,0 +1,4 @@
+inc/config.php
+inc/config.old.php
+*.zip
+.DS_Store
