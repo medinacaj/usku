@@ -106,8 +106,10 @@ function oferta(int $id): ?array {
     $o['para'] = $p->fetchAll(PDO::FETCH_COLUMN);
     return $o;
 }
-function es_leche(array $p): bool { return ($p['categoria'] ?? 'leche') === 'leche'; }
+/* Leche con ficha estructurada (tipo, línea). La leche de la base abierta solo trae nombre */
+function es_leche(array $p): bool { return ($p['categoria'] ?? 'leche') === 'leche' && !empty($p['grasa']); }
 function medida_producto(array $p): string {
+    if (empty($p['contenido'])) return 'contenido no informado';
     $c = (int)$p['contenido']; $u = $p['unidad'] ?? 'ml';
     if ($u === 'un') return $c . ' un';
     if ($c >= 1000) return str_replace('.', ',', (string)($c / 1000)) . ($u === 'g' ? ' kg' : ' L');
@@ -117,6 +119,8 @@ function nombre_producto(array $p): string {
     if (es_leche($p)) {
         $n = 'Leche ' . $p['grasa'];
         if ($p['linea'] !== 'natural') $n .= ' ' . ($p['linea'] === 'zerolacto' ? 'Zerolacto' : ($p['linea'] === 'cremosa' ? 'Cremosa' : $p['linea']));
+    } elseif (!empty($p['nombre'])) {
+        $n = $p['nombre'];
     } else {
         $n = mb_strtoupper(mb_substr($p['categoria'], 0, 1)) . mb_substr($p['categoria'], 1) . ($p['variedad'] ? ' ' . $p['variedad'] : '');
     }
@@ -125,51 +129,71 @@ function nombre_producto(array $p): string {
     return $p['marca'] . ' · ' . $n . ' · ' . ((int)$p['unidades'] > 1 ? $p['unidades'] . ' × ' . $v : $v) . ($p['envase'] ? ' · ' . $p['envase'] : '');
 }
 
-/* Datos en el formato que usa el motor del sitio público (assets/js/engine.js) */
-function datos_publicos(): array {
-    $pdo = db();
+/* Un producto en el formato que usa el sitio (assets/js/engine.js) */
+function producto_js(array $p, array $fuentes): array {
+    $c = $p['contenido'] === null ? null : (int)$p['contenido'];
+    return [
+        'id' => $p['id'], 'rubro' => $p['rubro'], 'categoria' => $p['categoria'], 'marca' => $p['marca'], 'nombre' => $p['nombre'] ?: null, 'variedad' => $p['variedad'] ?: null,
+        'grasa' => $p['grasa'] ?: null, 'lactosa' => $p['lactosa'] === null ? null : (bool)$p['lactosa'], 'linea' => $p['linea'] ?: null,
+        'sabor' => $p['sabor'] ?: null, 'unidades' => (int)$p['unidades'],
+        'ml' => $p['unidad'] === 'ml' ? $c : null, 'g' => $p['unidad'] === 'g' ? $c : null, 'cuenta' => $p['unidad'] === 'un' ? $c : null,
+        'envase' => $p['envase'] ?: null, 'envaseCandidato' => $p['envase_candidato'] ?: null,
+        'ean' => $p['ean'] ?: null, 'estadoEan' => $p['estado_ean'] ?: null, 'packTienda' => (bool)$p['pack_tienda'], 'origen' => $p['origen'],
+        'fuentes' => $fuentes,
+    ];
+}
+function productos_js(array $filas): array {
+    if (!$filas) return [];
+    $ids = array_column($filas, 'id');
+    $st = db()->prepare('SELECT producto_id, nombre, url FROM fuentes WHERE producto_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY orden, id');
+    $st->execute($ids);
     $fuentes = [];
-    foreach ($pdo->query('SELECT producto_id, nombre, url FROM fuentes ORDER BY orden, id') as $f) {
-        $fuentes[$f['producto_id']][] = ['nombre' => $f['nombre'], 'url' => $f['url']];
-    }
-    $catalogo = [];
-    foreach ($pdo->query('SELECT * FROM productos WHERE activo = 1 ORDER BY id') as $p) {
-        $catalogo[] = [
-            'id' => $p['id'], 'categoria' => $p['categoria'], 'marca' => $p['marca'], 'variedad' => $p['variedad'] ?: null,
-            'grasa' => $p['grasa'] ?: null, 'lactosa' => $p['lactosa'] === null ? null : (bool)$p['lactosa'], 'linea' => $p['linea'] ?: null,
-            'sabor' => $p['sabor'] ?: null, 'unidades' => (int)$p['unidades'],
-            'ml' => $p['unidad'] === 'ml' ? (int)$p['contenido'] : null, 'g' => $p['unidad'] === 'g' ? (int)$p['contenido'] : null, 'cuenta' => $p['unidad'] === 'un' ? (int)$p['contenido'] : null,
-            'envase' => $p['envase'] ?: null, 'envaseCandidato' => $p['envase_candidato'] ?: null,
-            'ean' => $p['ean'] ?: null, 'estadoEan' => $p['estado_ean'] ?: null, 'packTienda' => (bool)$p['pack_tienda'],
-            'fuentes' => $fuentes[$p['id']] ?? [],
-        ];
-    }
-    $activos = array_flip(array_column($catalogo, 'id'));
+    foreach ($st as $f) $fuentes[$f['producto_id']][] = ['nombre' => $f['nombre'], 'url' => $f['url']];
+    return array_map(function ($p) use ($fuentes) { return producto_js($p, $fuentes[$p['id']] ?? []); }, $filas);
+}
+/* Fichas de tienda de esos productos, con el último precio de las que tienen identidad confirmada */
+function observaciones_js(array $ids): array {
+    if (!$ids) return [];
+    $pdo = db();
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $st = $pdo->prepare("SELECT DISTINCT o.* FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id WHERE op.producto_id IN ($in) ORDER BY o.id");
+    $st->execute($ids);
+    $ofertas = $st->fetchAll();
+    if (!$ofertas) return [];
+    $oin = implode(',', array_map('intval', array_column($ofertas, 'id')));
     $para = [];
-    foreach ($pdo->query('SELECT oferta_id, producto_id FROM oferta_productos') as $r) {
-        if (isset($activos[$r['producto_id']])) $para[$r['oferta_id']][] = $r['producto_id'];
-    }
-    // Último precio por oferta y producto, solo para ofertas con identidad confirmada
+    foreach ($pdo->query("SELECT op.oferta_id, op.producto_id FROM oferta_productos op JOIN productos p ON p.id = op.producto_id AND p.activo = 1 WHERE op.oferta_id IN ($oin) ORDER BY op.producto_id") as $r) $para[$r['oferta_id']][] = $r['producto_id'];
     $precios = [];
-    $sql = 'SELECT pr.* FROM precios pr JOIN ofertas o ON o.id = pr.oferta_id AND o.identidad = "mismo_ean"
-            JOIN (SELECT oferta_id, producto_id, MAX(capturado) m FROM precios GROUP BY oferta_id, producto_id) ult
+    $sql = "SELECT pr.* FROM precios pr JOIN ofertas o ON o.id = pr.oferta_id AND o.identidad = 'mismo_ean'
+            JOIN (SELECT oferta_id, producto_id, MAX(capturado) m FROM precios WHERE oferta_id IN ($oin) GROUP BY oferta_id, producto_id) ult
               ON ult.oferta_id = pr.oferta_id AND ult.producto_id = pr.producto_id AND ult.m = pr.capturado
-            ORDER BY pr.id DESC';
+            ORDER BY pr.id DESC";
     foreach ($pdo->query($sql) as $pr) {
         $k = $pr['oferta_id'] . '|' . $pr['producto_id'];
         if (isset($precios[$k])) continue;
         $precios[$k] = ['producto' => $pr['producto_id'], 'precio' => (int)$pr['precio_clp'], 'tipo' => $pr['tipo'], 'stock' => $pr['stock'],
             'comuna' => $pr['comuna'], 'capturado' => $pr['capturado'], 'fuente' => $pr['fuente_url'], 'despacho' => $pr['despacho']];
     }
-    $observaciones = [];
-    foreach ($pdo->query('SELECT * FROM ofertas ORDER BY id') as $o) {
+    $out = [];
+    foreach ($ofertas as $o) {
         if (empty($para[$o['id']])) continue;
         $ps = [];
         foreach ($para[$o['id']] as $pid) if (isset($precios[$o['id'] . '|' . $pid])) $ps[] = $precios[$o['id'] . '|' . $pid];
-        $observaciones[] = ['id' => (int)$o['id'], 'tienda' => $o['tienda'], 'grupo' => $o['grupo'], 'para' => $para[$o['id']], 'identidad' => $o['identidad'],
+        $out[] = ['id' => (int)$o['id'], 'tienda' => $o['tienda'], 'grupo' => $o['grupo'], 'para' => $para[$o['id']], 'identidad' => $o['identidad'],
             'ean' => $o['ean'] ?: null, 'titulo' => $o['titulo'], 'url' => $o['url'], 'nota' => $o['nota'] ?: null, 'precios' => $ps];
     }
+    return $out;
+}
+
+/* Lo que viaja dentro de la página: solo las fichas revisadas (el motor las compara campo a campo).
+   El resto del catálogo se consulta al servidor en api/v1/catalogo.php */
+function datos_publicos(): array {
+    $pdo = db();
+    $catalogo = productos_js($pdo->query("SELECT * FROM productos WHERE activo = 1 AND origen = 'manual' ORDER BY id LIMIT 500")->fetchAll());
     $fuera = $pdo->query('SELECT ean, descripcion, url FROM referencias_externas ORDER BY ean')->fetchAll();
     $corte = $pdo->query('SELECT MAX(fecha) FROM historial')->fetchColumn();
-    return ['corte' => $corte ? substr((string)$corte, 0, 10) : date('Y-m-d'), 'catalogo' => $catalogo, 'observaciones' => $observaciones, 'fueraDeRecuento' => $fuera];
+    $rubros = rubros_con_total();
+    return ['corte' => $corte ? substr((string)$corte, 0, 10) : date('Y-m-d'), 'catalogo' => $catalogo, 'observaciones' => observaciones_js(array_column($catalogo, 'id')), 'fueraDeRecuento' => $fuera,
+        'resumen' => ['total' => array_sum(array_column($rubros, 'total')), 'rubros' => $rubros],
+        'abierto' => (bool)$pdo->query("SELECT 1 FROM productos WHERE activo = 1 AND origen = 'abierto' LIMIT 1")->fetchColumn()];
 }

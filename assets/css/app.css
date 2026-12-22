@@ -243,3 +243,16 @@ body.scan-open{overflow:hidden}
 .scan-actions .u-btn{flex:1 1 180px;margin:0;min-height:50px}
 .scan-demo{justify-self:center;font-size:14px;color:var(--usku-color-muted)}
 @media (prefers-reduced-motion:reduce){.scan-guide span:after{animation:none}}
+
+/* Catálogo completo */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0}
+.chips a.u-chip{text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
+.chips a.u-chip:hover,.chips a.u-chip[aria-current]{background:var(--usku-color-ink);color:#fff}
+.rubro-sel{display:flex;align-items:center;gap:12px;margin:18px 0 0;font-weight:700}
+.rubro-sel select{font:16px var(--usku-font-body);padding:10px 12px;border:1px solid var(--usku-color-muted);border-radius:12px;background:#fff;color:inherit;min-height:44px;max-width:100%}
+.opt-id{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+#parecidos{margin:48px 0 20px}
+#cpag{margin:26px 0 40px}
+@media(max-width:600px){.opt:has(.opt-id){flex-direction:column;align-items:flex-start}.opt-id{flex-direction:row;align-items:center;flex-wrap:wrap}}
+#main:focus{outline:none}
+.ficha .art svg{max-height:100%}

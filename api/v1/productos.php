@@ -1,5 +1,5 @@
 <?php
-/* USKU · API de solo consulta. GET ?ean=… | ?id=… */
+/* USKU · API de solo consulta. GET ?ean=… | ?id=… | ?q=…&pagina=… */
 declare(strict_types=1);
 require dirname(__DIR__, 2) . '/inc/bootstrap.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -19,9 +19,7 @@ $pdo = db();
 
 if ($ean !== '') {
     if (!ean_valido($ean)) salir(200, ['estado' => 'no_confirmado', 'codigo' => $ean, 'motivo' => 'El código no supera el dígito de control. No se corrige automáticamente.', 'precio_clp' => null, 'stock' => null]);
-    $st = $pdo->prepare('SELECT id FROM productos WHERE ean = ? AND activo = 1');
-    $st->execute([$ean]);
-    $id = (string)$st->fetchColumn();
+    $id = (string)id_por_ean($ean);
     if ($id === '') {
         $r = $pdo->prepare('SELECT descripcion, url FROM referencias_externas WHERE ean = ?');
         $r->execute([$ean]);
@@ -29,7 +27,14 @@ if ($ean !== '') {
         salir(200, ['estado' => 'no_confirmado', 'codigo' => $ean, 'motivo' => $ext ? 'Corresponde a ' . $ext['descripcion'] . ', fuera del catálogo actual.' : 'Código válido, sin ficha en el catálogo.', 'precio_clp' => null, 'stock' => null]);
     }
 } elseif ($id === '') {
-    salir(400, ['error' => 'Indica ean o id. La búsqueda por texto se resuelve en el sitio.']);
+    $q = trim((string)($_GET['q'] ?? ''));
+    if ($q === '') salir(400, ['error' => 'Indica ean, id o q.']);
+    $pag = max(1, min(1000, (int)($_GET['pagina'] ?? 1)));
+    list($total, $filas) = buscar_productos(['q' => mb_substr($q, 0, 200)], $pag);
+    if (!$total) salir(404, ['estado' => 'sin_resultados']);
+    salir(200, ['estado' => 'resultados', 'total' => $total, 'pagina' => $pag, 'productos' => array_map(function ($p) {
+        return ['id_piloto' => $p['id'], 'ean' => $p['ean'], 'estado_ean' => $p['estado_ean'], 'marca' => $p['marca'], 'nombre' => nombre_producto($p), 'rubro' => $p['rubro']];
+    }, $filas)]);
 }
 
 $p = producto($id);
@@ -52,8 +57,8 @@ foreach ($st->fetchAll() as $o) {
 $confirmadas = array_values(array_filter($tiendas, function ($t) { return $t['identidad'] === 'mismo_ean'; }));
 salir(200, [
     'id_piloto' => $p['id'], 'ean' => $p['ean'], 'estado_ean' => $p['estado_ean'], 'marca' => $p['marca'], 'nombre' => nombre_producto($p), 'variedad' => $p['variedad'] ?? null,
-    'categoria' => $p['categoria'], 'envase' => $p['envase'], 'contenido' => (int)$p['contenido'], 'unidad' => $p['unidad'], 'unidades' => (int)$p['unidades'],
-    'estado' => $p['estado_ean'] === 'documentado' ? 'coincidencia_exacta' : ($p['ean'] ? 'ean_candidato' : 'sin_ean'),
+    'rubro' => $p['rubro'], 'categoria' => $p['categoria'], 'envase' => $p['envase'], 'contenido' => $p['contenido'] === null ? null : (int)$p['contenido'], 'unidad' => $p['unidad'], 'unidades' => (int)$p['unidades'],
+    'estado' => $p['estado_ean'] === 'documentado' ? 'coincidencia_exacta' : ($p['estado_ean'] === 'sin_verificar' ? 'ean_sin_verificar' : ($p['ean'] ? 'ean_candidato' : 'sin_ean')),
     'tiendas_mismo_ean' => array_column($confirmadas, 'tienda'),
     'tiendas' => $tiendas,
     'fuentes' => array_column($p['fuentes'], 'url'),

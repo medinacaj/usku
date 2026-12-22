@@ -4,41 +4,48 @@ require __DIR__ . '/_layout.php';
 $u = requerir_sesion();
 $q = trim((string)($_GET['q'] ?? ''));
 $filtro = (string)($_GET['filtro'] ?? '');
-$where = []; $args = [];
-if ($q !== '') { $where[] = '(p.id LIKE ? OR p.marca LIKE ? OR p.ean LIKE ? OR p.grasa LIKE ? OR p.linea LIKE ? OR p.categoria LIKE ? OR p.variedad LIKE ?)'; $args = array_fill(0, 7, '%' . $q . '%'); }
-if ($filtro === 'sin_ean') $where[] = 'p.ean IS NULL';
-if ($filtro === 'candidato') $where[] = "p.estado_ean = 'candidato'";
-if ($filtro === 'inactivos') $where[] = 'p.activo = 0'; else $where[] = 'p.activo = 1';
-$sql = 'SELECT p.*, (SELECT COUNT(*) FROM oferta_productos op JOIN ofertas o ON o.id = op.oferta_id WHERE op.producto_id = p.id AND o.identidad = "mismo_ean") AS confirmadas
-        FROM productos p WHERE ' . implode(' AND ', $where) . ' ORDER BY p.id';
-$st = db()->prepare($sql); $st->execute($args);
-$rows = $st->fetchAll();
+$rubro = (string)($_GET['rubro'] ?? '');
+$pag = max(1, (int)($_GET['pagina'] ?? 1));
+$w = [$filtro === 'inactivos' ? 'p.activo = 0' : 'p.activo = 1'];
+if ($filtro === 'sin_ean') $w[] = 'p.ean IS NULL';
+if ($filtro === 'candidato') $w[] = "p.estado_ean = 'candidato'";
+if ($filtro === 'sin_contenido') $w[] = 'p.contenido IS NULL';
+$POR = 50;
+list($total, $rows) = buscar_productos(['q' => $q, 'rubro' => $rubro, 'origen' => isset(ORIGENES[$filtro]) ? $filtro : ''], $pag, $POR, $w);
+$paginas = max(1, (int)ceil($total / $POR));
+$enlace = function (int $n) use ($q, $filtro, $rubro): string { return 'productos.php?' . http_build_query(['q' => $q, 'filtro' => $filtro, 'rubro' => $rubro, 'pagina' => $n]); };
+$estados = ['documentado' => ['exact', 'Documentado'], 'candidato' => ['review', 'Por confirmar'], 'sin_verificar' => ['', 'Sin verificar']];
 cabecera('Productos', $u, 'productos');
 ?>
-<div class="head"><h1>Productos</h1><a class="u-btn" href="producto.php">Agregar producto</a></div>
+<div class="head"><h1>Productos</h1><span class="btns"><a class="u-btn u-btn--line" href="importar.php">Carga masiva</a><a class="u-btn" href="producto.php">Agregar producto</a></span></div>
 <p class="lead">Cada fila es una presentación: misma categoría, marca, variedad, contenido, cantidad y envase. Si cambia uno de esos datos, es otro producto.</p>
 <form class="filters" method="get">
-  <input name="q" value="<?= h($q) ?>" placeholder="Buscar por código, marca o EAN" aria-label="Buscar">
+  <input name="q" value="<?= h($q) ?>" placeholder="Buscar por nombre, marca o código de barras" aria-label="Buscar">
+  <select name="rubro" aria-label="Rubro"><option value="">Todos los rubros</option><?php foreach (RUBROS as $r) echo '<option' . ($r === $rubro ? ' selected' : '') . '>' . h($r) . '</option>'; ?></select>
   <select name="filtro" aria-label="Filtro">
     <option value="">Todos los activos</option>
     <option value="candidato"<?= $filtro === 'candidato' ? ' selected' : '' ?>>EAN por confirmar</option>
     <option value="sin_ean"<?= $filtro === 'sin_ean' ? ' selected' : '' ?>>Sin código de barras</option>
+    <option value="sin_contenido"<?= $filtro === 'sin_contenido' ? ' selected' : '' ?>>Sin contenido (ml, g)</option>
+    <?php foreach (ORIGENES as $k => $t) echo '<option value="' . $k . '"' . ($filtro === $k ? ' selected' : '') . '>' . h($t) . '</option>'; ?>
     <option value="inactivos"<?= $filtro === 'inactivos' ? ' selected' : '' ?>>Desactivados</option>
   </select>
   <button class="u-btn u-btn--line">Filtrar</button>
 </form>
+<p class="muted"><?= number_format($total, 0, ',', '.') ?> productos<?= $paginas > 1 ? ' · página ' . $pag . ' de ' . $paginas : '' ?></p>
 <table class="tbl">
   <thead><tr><th>Código</th><th>Presentación</th><th>EAN</th><th>Tiendas confirmadas</th><th></th></tr></thead>
   <tbody>
   <?php foreach ($rows as $p): ?>
     <tr>
       <td><code><?= h($p['id']) ?></code></td>
-      <td><?= h(nombre_producto($p)) ?></td>
-      <td><?php if ($p['ean']): ?><code><?= h($p['ean']) ?></code> <?= $p['estado_ean'] === 'candidato' ? '<span class="u-chip" data-status="review">Por confirmar</span>' : '<span class="u-chip" data-status="exact">Documentado</span>' ?><?php else: ?><span class="muted">Sin EAN</span><?php endif; ?></td>
+      <td><?= h(nombre_producto($p)) ?><br><span class="muted small"><?= h($p['rubro']) ?></span></td>
+      <td><?php if ($p['ean']): ?><code><?= h($p['ean']) ?></code> <?php $e = $estados[$p['estado_ean']] ?? ['', $p['estado_ean']]; ?><span class="u-chip"<?= $e[0] ? ' data-status="' . $e[0] . '"' : '' ?>><?= h($e[1]) ?></span><?php else: ?><span class="muted">Sin EAN</span><?php endif; ?></td>
       <td><?= (int)$p['confirmadas'] ?></td>
       <td><a href="producto.php?id=<?= urlencode($p['id']) ?>">Editar</a></td>
     </tr>
   <?php endforeach; if (!$rows): ?><tr><td colspan="5" class="muted">No hay productos con ese filtro.</td></tr><?php endif; ?>
   </tbody>
 </table>
+<?php if ($paginas > 1): ?><p class="btns"><?php if ($pag > 1): ?><a class="u-btn u-btn--line" href="<?= h($enlace($pag - 1)) ?>">← Anterior</a><?php endif; if ($pag < $paginas): ?><a class="u-btn u-btn--line" href="<?= h($enlace($pag + 1)) ?>">Siguiente →</a><?php endif; ?></p><?php endif; ?>
 <?php pie();

@@ -1,0 +1,5 @@
+abierto.ndjson contiene información de Open Food Facts, Open Beauty Facts, Open Products Facts y Open Pet Food Facts
+(https://world.openfoodfacts.org), disponible bajo la Open Database License 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+Es una selección (Chile), limpiada y clasificada por rubro con herramientas/construir_catalogo.py.
+Esta base derivada se ofrece bajo la misma licencia. No incluye imágenes de productos.

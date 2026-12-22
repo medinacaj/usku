@@ -2,14 +2,19 @@
 declare(strict_types=1);
 require __DIR__ . '/_layout.php';
 $u = requerir_sesion();
-$rows = db()->query('SELECT o.*, GROUP_CONCAT(op.producto_id ORDER BY op.producto_id SEPARATOR ", ") AS productos,
+$q = trim((string)($_GET['q'] ?? ''));
+$st = db()->prepare('SELECT o.*, GROUP_CONCAT(op.producto_id ORDER BY op.producto_id SEPARATOR ", ") AS productos,
   (SELECT MAX(capturado) FROM precios pr WHERE pr.oferta_id = o.id) AS ultimo_precio
-  FROM ofertas o LEFT JOIN oferta_productos op ON op.oferta_id = o.id GROUP BY o.id ORDER BY o.tienda, o.id')->fetchAll();
+  FROM ofertas o LEFT JOIN oferta_productos op ON op.oferta_id = o.id WHERE o.tienda LIKE ? OR o.titulo LIKE ? OR o.ean LIKE ? GROUP BY o.id ORDER BY o.tienda, o.id LIMIT 200');
+$st->execute(array_fill(0, 3, '%' . $q . '%'));
+$rows = $st->fetchAll();
 $chip = ['mismo_ean' => ['exact', 'Mismo EAN'], 'candidato' => ['review', 'Candidato'], 'ambigua' => ['other', 'Ambigua']];
 cabecera('Tiendas', $u, 'tiendas');
 ?>
 <div class="head"><h1>Tiendas</h1><a class="u-btn" href="tienda.php">Agregar ficha de tienda</a></div>
 <p class="lead">Cada fila es una ficha de producto publicada por una tienda. Solo las fichas con <b>el mismo EAN</b> que el producto se comparan y pueden recibir precios.</p>
+<form class="filters" method="get"><input name="q" value="<?= h($q) ?>" placeholder="Buscar por tienda, título o EAN" aria-label="Buscar"><button class="u-btn u-btn--line">Buscar</button></form>
+<?php if (count($rows) === 200): ?><p class="muted">Se muestran las primeras 200 fichas. Usa el buscador para ver otras.</p><?php endif; ?>
 <table class="tbl">
   <thead><tr><th>Tienda</th><th>Título en la tienda</th><th>Identidad</th><th>Productos</th><th>Último precio</th><th></th></tr></thead>
   <tbody><?php foreach ($rows as $o): ?>

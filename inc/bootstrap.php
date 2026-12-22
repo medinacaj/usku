@@ -19,12 +19,15 @@ if (!is_file($cfgFile)) {
 }
 
 require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/catalogo.php';
+require_once __DIR__ . '/migrar.php';
 
 function db(): PDO {
     static $pdo = null;
     global $USKU_CFG;
     if ($pdo === null) {
         $pdo = db_connect($USKU_CFG['db_host'], $USKU_CFG['db_name'], $USKU_CFG['db_user'], $USKU_CFG['db_pass']);
+        migrar($pdo);
     }
     return $pdo;
 }
