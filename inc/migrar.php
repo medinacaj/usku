@@ -96,9 +96,10 @@ function migrar_5(PDO $pdo): void {
 function migrar_6(PDO $pdo): void {
     $fin = ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
     $pdo->exec("CREATE TABLE IF NOT EXISTS tiendas_auto (clave VARCHAR(20) PRIMARY KEY, activa TINYINT(1) NOT NULL DEFAULT 0, ultima DATETIME NULL, politica DATETIME NULL, pausa DATETIME NULL, fallos INT NOT NULL DEFAULT 0, error VARCHAR(500) NULL$fin");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS lecturas (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, tienda VARCHAR(20) NOT NULL, coleccion VARCHAR(60) NOT NULL, marca VARCHAR(80) NOT NULL DEFAULT '', rubro VARCHAR(60) NOT NULL,
-        ultima DATETIME NULL, total INT NULL, leidos INT NULL, error VARCHAR(500) NULL, UNIQUE KEY uq_lectura (tienda, coleccion, marca), KEY k_turno (ultima)$fin");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS lecturas (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, tienda VARCHAR(20) NOT NULL, rama VARCHAR(60) NOT NULL, pagina INT NOT NULL DEFAULT 1, coleccion VARCHAR(20) NOT NULL DEFAULT '',
+        leidos INT NOT NULL DEFAULT 0, ultima DATETIME NULL, error VARCHAR(500) NULL, UNIQUE KEY uq_lectura (tienda, rama)$fin");
     if (!esquema_tiene($pdo, 'comercios', 'columna', 'dias_vigencia')) $pdo->exec('ALTER TABLE comercios ADD COLUMN dias_vigencia INT NULL');
+    if (!esquema_tiene($pdo, 'ofertas', 'índice', 'k_grupo_titulo')) $pdo->exec('ALTER TABLE ofertas ADD INDEX k_grupo_titulo (titulo(80)), ADD INDEX k_sku (sku_comercio)');
     if (!esquema_tiene($pdo, 'precios', 'índice', 'k_oferta_fecha')) $pdo->exec('ALTER TABLE precios ADD INDEX k_oferta_fecha (oferta_id, capturado)');
     preparar_lecturas($pdo);
     guardar_ajuste($pdo, 'esquema', '6');

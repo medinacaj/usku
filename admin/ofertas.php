@@ -20,10 +20,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             list($n, $b) = pedir_tienda($t['base'] . '/ai.txt');
             if ($n !== 200) throw new RuntimeException("No se pudo leer la política de uso (código $n).");
             if (!politica_permite($b)) throw new RuntimeException('La política de uso no autoriza la lectura automática.');
-            $x = consultar_catalogo($t, 'despensa', '', ORDENES_AUTO[0]); $m = [];
-            foreach ($x['productos'] as $c) if (is_array($c) && count($m) < 5 && ($d = publicacion_de_tienda($c, $t, 'Despensa', 'despensa'))) $m[] = $d['titulo'] . ' · ' . $d['marca'] . ' · $' . number_format($d['precio']['precio_clp'], 0, ',', '.');
+            $x = leer_pagina($t, $t['ramas'][0], 1, $t['modo'] === 'api' ? coleccion_general($t) : ''); $m = [];
+            foreach ($x['productos'] as $c) if (count($m) < 5 && ($d = publicacion_de_tienda($c, $t))) $m[] = $d['titulo'] . ' · $' . number_format($d['precio']['precio_clp'], 0, ',', '.');
             if (!$m) throw new RuntimeException('La tienda respondió, pero sin productos que se puedan leer.');
-            aviso($t['nombre'] . ' responde bien (' . number_format($x['total'], 0, ',', '.') . ' productos en despensa). Ejemplos: ' . implode(' | ', $m));
+            aviso($t['nombre'] . ' responde bien. Ejemplos: ' . implode(' | ', $m));
         } catch (Throwable $e) { aviso($t['nombre'] . ': ' . $e->getMessage(), 'error'); }
         redirigir('ofertas.php');
     }
@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $autos = $pdo->query('SELECT * FROM tiendas_auto')->fetchAll(PDO::FETCH_UNIQUE);
 $num = function ($x) { return number_format((int)$x, 0, ',', '.'); };
 $limite = date('Y-m-d H:i:s', time() - HORAS_ENTRE_LECTURAS * 3600);
-$st = $pdo->prepare('SELECT COUNT(*) total, COALESCE(SUM(ultima >= ?), 0) hechas, COALESCE(SUM(error IS NOT NULL), 0) errores FROM lecturas WHERE tienda = ?');
+$st = $pdo->prepare('SELECT COUNT(*) total, COALESCE(SUM(pagina = 1 AND ultima >= ?), 0) hechas, COALESCE(SUM(leidos), 0) leidos, COALESCE(SUM(error IS NOT NULL), 0) errores FROM lecturas WHERE tienda = ?');
 $so = $pdo->prepare("SELECT COUNT(*) FROM ofertas o JOIN comercios c ON c.id = o.comercio_id WHERE c.nombre = ? AND o.sku_comercio IS NOT NULL AND o.identidad IN ('mismo_ean', 'revisada', 'automatica')");
 $comunes = (int)$pdo->query("SELECT COUNT(*) FROM (SELECT op.producto_id FROM oferta_productos op JOIN ofertas o ON o.id = op.oferta_id WHERE o.identidad IN ('mismo_ean', 'revisada', 'automatica') GROUP BY op.producto_id HAVING COUNT(DISTINCT o.comercio_id) > 1) x")->fetchColumn();
 cabecera('Ofertas automáticas', $u, 'ofertas');
@@ -51,7 +51,7 @@ cabecera('Ofertas automáticas', $u, 'ofertas');
     $st->execute([$limite, $k]); $l = $st->fetch(); $so->execute([$t['nombre']]); $n = (int)$so->fetchColumn(); ?>
 <section class="card revision">
   <h3><?= h($t['nombre']) ?> <span class="u-chip" data-status="<?= $a['activa'] ? 'exact' : 'other' ?>"><?= $a['activa'] ? 'Activa' : 'En pausa' ?></span></h3>
-  <p><b><?= $num($n) ?></b> productos con precio. <?= $a['ultima'] ? 'Última lectura: ' . h(substr($a['ultima'], 0, 16)) . '.' : 'Todavía no se ha leído.' ?> <?php if ($a['activa']): ?>Avance de hoy: <?= $num($l['hechas']) ?> de <?= $num($l['total']) ?> grupos.<?php endif; ?><?= $l['errores'] ? ' ' . $num($l['errores']) . ' grupos con error.' : '' ?></p>
+  <p><b><?= $num($n) ?></b> productos con precio. <?= $a['ultima'] ? 'Última lectura: ' . h(substr($a['ultima'], 0, 16)) . '.' : 'Todavía no se ha leído.' ?> <?php if ($a['activa']): ?>Vuelta actual: <?= $num($l['leidos']) ?> leídos, <?= $num($l['hechas']) ?> de <?= $num($l['total']) ?> secciones completas.<?php endif; ?><?= $l['errores'] ? ' ' . $num($l['errores']) . ' secciones con error.' : '' ?></p>
   <?php if ($a['error']): ?><p class="alert"><?= h($a['error']) ?><?= $a['pausa'] ? ' Próximo intento: ' . h(substr($a['pausa'], 0, 16)) . '.' : '' ?></p><?php endif; ?>
   <form method="post" class="btns"><?= csrf_campo() ?><input type="hidden" name="tienda" value="<?= h($k) ?>">
     <button class="u-btn<?= $a['activa'] ? ' u-btn--line' : '' ?>" name="accion" value="<?= $a['activa'] ? 'pausar' : 'activar' ?>"><?= $a['activa'] ? 'Pausar' : 'Activar' ?></button>
@@ -68,7 +68,7 @@ cabecera('Ofertas automáticas', $u, 'ofertas');
   <p class="muted small">Cada ejecución avanza unos minutos y sigue donde quedó. Cada producto se vuelve a leer una vez al día.</p>
 </div>
 <h2>Cómo decide</h2>
-<p class="muted">Une dos publicaciones cuando coinciden el código de barras, o la marca, el nombre y la medida. Si algo difiere o falta, deja el producto en una ficha aparte: así evita mezclar precios de productos distintos. Un precio que lleva más de <?= DIAS_VIGENCIA_AUTO ?> días sin leerse deja de competir como mejor oferta.</p>
+<p class="muted">Une dos publicaciones cuando coinciden el código de barras, o la marca, el nombre y la medida. Entre tiendas del mismo grupo basta el nombre idéntico con la misma marca. Lo que se vende al peso (a granel) no se incluye. Si algo difiere o falta, deja el producto en una ficha aparte: así evita mezclar precios de productos distintos. Un precio que lleva más de <?= DIAS_VIGENCIA_AUTO ?> días sin leerse deja de competir como mejor oferta.</p>
 <script>
 document.querySelectorAll('[data-leer]').forEach(b => b.onclick = async () => {
   const k = b.dataset.leer, txt = document.querySelector('[data-estado="' + k + '"]'), s = { precio: 0, unida: 0, ficha: 0 };

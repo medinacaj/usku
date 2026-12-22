@@ -18,9 +18,12 @@ Identifica la presentación exacta de un producto envasado, explica qué coincid
 ## Ofertas automáticas (0.6)
 
 - `inc/ofertas_auto.php` (lectura y unión), `cron/ofertas.php` (Cron de cPanel), `admin/ofertas.php` (activar, probar, avance). Pruebas: `php tests/ofertas.php` con una base desechable.
-- Fuentes: Jumbo y Santa Isabel. Ambas publican `openapi.json` (`POST /api/catalog`, sin clave, hasta 100 por consulta) y un `ai.txt` que permite scraping y el uso de su API de catálogo, con atribución. Revisado el 2026-12-22. La API no trae código de barras.
+- Fuentes: Jumbo y Santa Isabel, cuyo `ai.txt` permite scraping con atribución. Comprobado en sus sitios el 2026-12-22. Ninguna entrega código de barras.
+  - Jumbo: `POST /api/catalog` (publicada en su `openapi.json`, sin clave). La respuesta real difiere de la documentada: datos en `items[0]`, colecciones numeradas, 100 por consulta y las primeras 10.000 posiciones. Se recorre por precio ascendente y descendente.
+  - Santa Isabel: su API responde vacía. Se leen los datos schema.org (`ItemList`) de las páginas de categoría, 40 por página.
+  - Se omite lo vendido al peso: el precio viene por fracción de kilo y no es comparable.
 - `ai.txt` se vuelve a leer cada semana; sin permiso explícito, la tienda se desactiva. Ante 401, 403, 429 o 5xx se espera 1 h, 4 h y luego un día. No se usan rodeos.
-- Unión: código de barras; o marca + nombre + medida iguales; o mismo código interno del grupo sin contradicciones. Lo demás queda en ficha propia (`origen = 'tienda'`), sin cola de revisión. Identidad `automatica`.
+- Unión: código de barras; o marca + nombre + medida iguales; o, entre tiendas del mismo grupo, nombre y marca idénticos (o la misma dirección sin contradicciones). Lo demás queda en ficha propia (`origen = 'tienda'`), sin cola de revisión. Identidad `automatica`.
 - Un precio sin cambios solo renueva `capturado`; `creado` conserva desde cuándo rige. Vence a los 3 días.
 - Lider no se incluye: su `robots.txt` excluye las páginas de productos y el sitio pide verificación humana.
 
