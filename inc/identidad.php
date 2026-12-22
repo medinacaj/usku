@@ -21,7 +21,7 @@ const COLORES = ['negro', 'blanco', 'azul', 'rojo', 'verde', 'gris', 'plateado',
 // Palabras que cambian el producto aunque la marca y el modelo sean los mismos
 const GAMAS = ['pro', 'max', 'plus', 'ultra', 'mini', 'lite', 'se', 'fe', 'air'];
 const OTRO_ARTICULO = ['funda', 'carcasa', 'case', 'estuche', 'repuesto', 'cable', 'cargador', 'almohadilla', 'protector', 'lamina', 'correa', 'compatible', 'reacondicionado', 'usado', 'generico', 'replica'];
-const RELLENO = ['de', 'del', 'la', 'las', 'el', 'los', 'con', 'y', 'en', 'un', 'una', 'al', 'a', 'para', 'por', 'pack', 'caja', 'botella', 'bolsa', 'lata', 'frasco', 'envase', 'unidad', 'und', 'uht', 'larga', 'vida', 'tapa', 'formato', 'nuevo', 'original', 'oferta'];
+const RELLENO = ['de', 'del', 'la', 'las', 'el', 'los', 'con', 'y', 'en', 'un', 'una', 'al', 'a', 'para', 'por', 'pack', 'caja', 'botella', 'bolsa', 'lata', 'frasco', 'envase', 'unidad', 'und', 'uht', 'larga', 'vida', 'tapa', 'formato', 'nuevo', 'oferta'];
 
 function compacto(string $t): string { return str_replace(' ', '', normalizar($t)); }
 

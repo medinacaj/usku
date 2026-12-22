@@ -177,6 +177,8 @@ function guardar_automatica(PDO $pdo, array $d, array $t): string {
             // Lo que una persona rechazó o dejó como ambiguo no se vuelve a decidir solo
             if ($o['identidad'] === 'rechazada' || $o['identidad'] === 'ambigua') { $pdo->commit(); return 'omitida'; }
             if (count($ps) === 1 && $ps[0]['activo'] && in_array($o['identidad'], ['mismo_ean', 'revisada', 'automatica'], true)) $actual = $ps[0];
+            // Las uniones hechas por nombre con el catálogo abierto se vuelven a comprobar en cada lectura
+            if ($actual && $o['identidad'] === 'automatica' && $actual['origen'] === 'abierto' && comparar(extraer($d['titulo']), $actual, $d['marca'])['variante'] !== 'exacta') $actual = null;
             if ($actual && ($o['titulo'] === $d['titulo'] || ($o['identidad'] !== 'automatica' && sin_contradiccion($d, $actual, 0.0)))) {
                 $pdo->prepare('UPDATE ofertas SET titulo = ?, url = ?, sku_comercio = ?, actualizado = ? WHERE id = ?')->execute([$d['titulo'], $d['url'], $d['sku'], ahora(), $id]);
                 anotar_precio($pdo, $id, $actual['id'], $d['precio']);

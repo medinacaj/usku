@@ -45,7 +45,7 @@ cabecera('Ofertas automáticas', $u, 'ofertas');
 ?>
 <h1>Ofertas automáticas</h1>
 <p class="lead">USKU lee solo los precios de estas tiendas una vez al día y los une con el catálogo. No tienes que subir archivos ni revisar uno por uno.</p>
-<div class="stats"><a class="stat" href="tiendas.php"><b><?= $num($comunes) ?></b><span>productos con precio en más de una tienda</span></a><a class="stat" href="tiendas.php"><b><?= $num($pdo->query("SELECT COUNT(*) FROM ofertas WHERE identidad = 'automatica'")->fetchColumn()) ?></b><span>ofertas unidas automáticamente</span></a></div>
+<div class="stats"><a class="stat" href="tiendas.php"><b><?= $num($comunes) ?></b><span>productos con precio en más de una tienda</span></a><a class="stat" href="tiendas.php"><b><?= $num($pdo->query("SELECT COUNT(*) FROM ofertas WHERE identidad = 'automatica'")->fetchColumn()) ?></b><span>ofertas leídas automáticamente</span></a></div>
 <?php foreach (TIENDAS_AUTO as $k => $t):
     $a = $autos[$k] ?? ['activa' => 0, 'ultima' => null, 'error' => null, 'pausa' => null];
     $st->execute([$limite, $k]); $l = $st->fetch(); $so->execute([$t['nombre']]); $n = (int)$so->fetchColumn(); ?>

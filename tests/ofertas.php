@@ -76,6 +76,11 @@ $pdo->exec("UPDATE precios SET capturado = NOW() - INTERVAL 5 DAY WHERE oferta_i
 $p = producto(of('S1', 'Santa Isabel')['producto_id']); prueba('precio viejo no compite', null, mejor_oferta(ofertas_canonicas($pdo, $p['canonico_id'], $p['variante_id'])));
 $pdo->exec("UPDATE ofertas SET identidad = 'rechazada' WHERE id = " . (int)of('T3', 'Jumbo')['id']); otra_vez(); leer_ofertas($pdo, 60);
 prueba('lo rechazado por una persona se respeta', 'rechazada', of('T3', 'Jumbo')['identidad']);
+// Una unión por nombre con el catálogo abierto que hoy no pasaría las reglas se deshace sola; lo editado por una persona no se toca
+$pdo->exec("DELETE FROM productos WHERE id = 'EAN-PRUEBA'"); $pdo->exec("INSERT INTO productos (id, rubro, categoria, marca, nombre, contenido, unidad, unidades, origen, busqueda, actualizado) VALUES ('EAN-PRUEBA','Despensa','x','Boldo','Mermelada Mora Original',NULL,NULL,1,'abierto','mermelada mora original boldo',NOW())");
+$ido = (int)of('T5', 'Jumbo')['id']; vincular_oferta($pdo, $ido, 'EAN-PRUEBA', 'automatica'); otra_vez(); leer_ofertas($pdo, 60); prueba('unión equivocada se corrige sola', false, of('T5', 'Jumbo')['producto_id'] === 'EAN-PRUEBA');
+$pdo->exec("UPDATE productos SET origen = 'manual' WHERE id = 'EAN-PRUEBA'"); vincular_oferta($pdo, $ido, 'EAN-PRUEBA', 'automatica'); otra_vez(); leer_ofertas($pdo, 60); prueba('ficha editada a mano se respeta', 'EAN-PRUEBA', of('T5', 'Jumbo')['producto_id']);
+$pdo->exec("DELETE FROM oferta_productos WHERE producto_id = 'EAN-PRUEBA'"); $pdo->exec("DELETE FROM precios WHERE producto_id = 'EAN-PRUEBA'"); $pdo->exec("DELETE FROM productos WHERE id = 'EAN-PRUEBA'");
 
 // Más productos que el tope de la API y una categoría de varias páginas. Solo se cuenta qué se pide: guardar 10.300 fichas tarda demasiado
 $tiendas = ['jumbo' => array_map(fn($i) => art("G$i", "Detergente Marca$i 1 L", "M$i", 1000 + $i), range(1, 10300)), 'santaisabel' => ['limpieza' => array_map(fn($i) => art("L$i", "Cloro Tipo$i 1 L", 'Boldo', 500), range(1, 80))]];
