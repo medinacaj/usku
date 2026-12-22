@@ -5,7 +5,8 @@ Tiempo estimado: 15 minutos. No necesitas saber programar.
 ## Lo que necesitas
 
 - Acceso a cPanel de tu hosting.
-- El archivo **USKU-v0.2-hosting.zip**.
+- El archivo **USKU-v0.3-hosting.zip**.
+- Un certificado SSL activo (https://). Es gratis en cPanel → **SSL/TLS Status** o **Let's Encrypt**. Sin https el escáner no puede abrir la cámara del celular; solo podrá leer fotos.
 - PHP 7.4 o superior (casi todos los hostings lo tienen; se revisa en cPanel → «Seleccionar versión de PHP» o «MultiPHP Manager»).
 
 ## Paso 1 · Subir los archivos
@@ -14,7 +15,7 @@ Tiempo estimado: 15 minutos. No necesitas saber programar.
 2. Entra a la carpeta **public_html**.
    - Si quieres que USKU quede en `tudominio.cl/usku`, crea dentro una carpeta llamada `usku` y entra en ella.
    - Si quieres usar un subdominio (por ejemplo `usku.tudominio.cl`), créalo primero en cPanel → **Dominios** y entra a la carpeta que te indique.
-3. Pulsa **Cargar** y sube `USKU-v0.2-hosting.zip`.
+3. Pulsa **Cargar** y sube `USKU-v0.3-hosting.zip`.
 4. Vuelve a la carpeta, haz clic derecho sobre el zip y elige **Extraer**. Luego borra el zip.
 5. Deben quedar a la vista: `index.php`, `install.php`, y las carpetas `admin`, `api`, `assets` e `inc`. Si quedaron dentro de otra carpeta `usku`, muévelas un nivel arriba.
 
@@ -48,13 +49,28 @@ El sitio queda marcado para que Google no lo indexe mientras sea un piloto.
 | Sección | Para qué sirve |
 | --- | --- |
 | Inicio | Resumen y tareas pendientes. |
-| Productos | Agregar o corregir presentaciones (marca, tipo, volumen, envase, EAN y fuentes). |
+| Productos | Agregar o corregir presentaciones de cualquier categoría (leche, aceite, arroz, pañales u otra): marca, variedad, contenido, envase, EAN y fuentes. |
 | Tiendas | Registrar fichas de tiendas. Solo las que declaran **el mismo EAN** se comparan. |
 | Precios | Cargar precios verificados uno a uno o con un CSV (hay plantilla). Cada precio lleva fecha, comuna y enlace. |
 | Historial | Todo cambio queda registrado con fecha, persona y motivo. |
 | Cuenta | Cambiar tu contraseña y dar o quitar acceso a otras personas. |
 
 Para cargar precios desde Excel: descarga la plantilla en **Precios**, complétala y guárdala como «CSV UTF-8». La fecha va como `2026-12-20 10:30`.
+
+## Escáner de códigos de barras
+
+- El botón de código de barras (arriba a la derecha y junto al buscador) abre la cámara trasera. Al leer el mismo código dos veces seguidas, abre la ficha.
+- La primera vez el celular pide permiso. En iPhone, si se negó: **Ajustes › Safari › Cámara › Preguntar**.
+- **Leer desde una foto** funciona siempre, incluso sin https.
+
+## Agregar otras categorías
+
+1. Panel → **Productos** → «Nuevo producto».
+2. En **Categoría** elige aceite, arroz o pañales, o escribe una nueva. El identificador se sugiere solo (por ejemplo `CL-ACE-001`).
+3. Completa **Variedad** (lo que la distingue: «maravilla», «grado 2», «talla G»), **Contenido** y **Medido en** (ml, g o unidades).
+4. Agrega al menos una fuente real (enlace a la ficha del fabricante o la tienda). Sin fuente no se guarda.
+
+El paquete trae solo las 20 leches del piloto: las otras categorías se cargan con datos verificados, no vienen inventadas.
 
 ## Respaldo
 
@@ -74,6 +90,7 @@ En **Inicio** del panel → «Descargar respaldo (JSON)». Hazlo antes de cambio
 | «No se pudo conectar a la base de datos» | Revisa el nombre completo con prefijo, el usuario y que esté asignado a la base con todos los privilegios. |
 | «La carpeta inc no permite escribir» | En el Administrador de archivos, clic derecho en `inc` → Permisos → 755. |
 | Página en blanco o error 500 | Cambia la versión de PHP a 8.1 o superior en cPanel. |
+| El escáner dice que necesita https | Activa el certificado SSL y entra con `https://`. |
 | El sitio muestra la página del instalador | Falta el archivo `inc/config.php`: vuelve a ejecutar el paso 3. |
 
 ## Seguridad

@@ -53,10 +53,10 @@ if (!$instalado && $_SERVER['REQUEST_METHOD'] === 'POST') {
 function cargar_semilla(PDO $pdo): void {
     $s = json_decode(file_get_contents(__DIR__ . '/inc/seed.json'), true);
     $now = ahora();
-    $ip = $pdo->prepare('INSERT INTO productos (id, marca, grasa, linea, lactosa, sabor, ml, unidades, envase, envase_candidato, ean, estado_ean, pack_tienda, activo, actualizado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)');
+    $ip = $pdo->prepare('INSERT INTO productos (id, categoria, marca, grasa, linea, lactosa, sabor, contenido, unidad, unidades, envase, envase_candidato, ean, estado_ean, pack_tienda, activo, actualizado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)');
     $if = $pdo->prepare('INSERT INTO fuentes (producto_id, nombre, url, orden) VALUES (?,?,?,?)');
     foreach ($s['catalogo'] as $p) {
-        $ip->execute([$p['id'], $p['marca'], $p['grasa'], $p['linea'], $p['lactosa'] ? 1 : 0, $p['sabor'] ?? null, $p['ml'], $p['unidades'], $p['envase'] ?? null, $p['envaseCandidato'] ?? null, $p['ean'] ?? null, $p['estadoEan'] ?? null, !empty($p['packTienda']) ? 1 : 0, $now]);
+        $ip->execute([$p['id'], 'leche', $p['marca'], $p['grasa'], $p['linea'], $p['lactosa'] ? 1 : 0, $p['sabor'] ?? null, $p['ml'], 'ml', $p['unidades'], $p['envase'] ?? null, $p['envaseCandidato'] ?? null, $p['ean'] ?? null, $p['estadoEan'] ?? null, !empty($p['packTienda']) ? 1 : 0, $now]);
         foreach ($p['fuentes'] as $i => $f) $if->execute([$p['id'], $f['nombre'], $f['url'], $i]);
     }
     $io = $pdo->prepare('INSERT INTO ofertas (tienda, grupo, identidad, ean, titulo, url, nota, actualizado) VALUES (?,?,?,?,?,?,?,?)');

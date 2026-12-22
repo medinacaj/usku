@@ -51,8 +51,8 @@ foreach ($st->fetchAll() as $o) {
 }
 $confirmadas = array_values(array_filter($tiendas, function ($t) { return $t['identidad'] === 'mismo_ean'; }));
 salir(200, [
-    'id_piloto' => $p['id'], 'ean' => $p['ean'], 'estado_ean' => $p['estado_ean'], 'marca' => $p['marca'], 'variedad' => nombre_producto($p),
-    'envase' => $p['envase'], 'volumen_ml' => (int)$p['ml'], 'unidades' => (int)$p['unidades'],
+    'id_piloto' => $p['id'], 'ean' => $p['ean'], 'estado_ean' => $p['estado_ean'], 'marca' => $p['marca'], 'nombre' => nombre_producto($p), 'variedad' => $p['variedad'] ?? null,
+    'categoria' => $p['categoria'], 'envase' => $p['envase'], 'contenido' => (int)$p['contenido'], 'unidad' => $p['unidad'], 'unidades' => (int)$p['unidades'],
     'estado' => $p['estado_ean'] === 'documentado' ? 'coincidencia_exacta' : ($p['ean'] ? 'ean_candidato' : 'sin_ean'),
     'tiendas_mismo_ean' => array_column($confirmadas, 'tienda'),
     'tiendas' => $tiendas,

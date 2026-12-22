@@ -47,8 +47,15 @@
   // Atributos positivos de un texto (sin negaciones)
   function atributosDe(t) {
     const a = {};
-    if (/\bcolun\b/.test(t)) a.marca = 'Colun';
-    if (/\bsoprole\b/.test(t)) a.marca = 'Soprole';
+    const cat = D() ? D().catalogo : [];
+    const palabra = w => new RegExp('(^|\\s)' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s|$)');
+    const marcas = Array.from(new Set(cat.map(p => p.marca))).sort((x, y) => y.length - x.length);
+    for (const m of marcas) if (palabra(norm(m)).test(t)) { a.marca = m; break; }
+    // Categoría: coincide por la raíz (aceite/aceites, panal/panales)
+    const cats = Array.from(new Set(cat.map(p => p.categoria || 'leche')));
+    for (const c of cats) { const r = norm(c).slice(0, Math.max(4, norm(c).length - 1)); if (t.split(' ').some(w => w.startsWith(r))) { a.categoria = c; break; } }
+    const peso = t.match(/(\d+(?:[.,]\d+)?)\s*(kg|kilo|kilos|g|gr|grs|gramos)\b/);
+    if (peso) { const n = parseFloat(peso[1].replace(/\.(?=\d{3}\b)/, '').replace(',', '.')); a.g = Math.round(/^k/.test(peso[2]) ? n * 1000 : n); }
     if (/\bsemi\s?descremad|\bsemi\b/.test(t)) a.grasa = 'semidescremada';
     else if (/\bdescremad|\bdescrem\b/.test(t)) a.grasa = 'descremada';
     else if (/\bentera\b/.test(t)) a.grasa = 'entera';
@@ -57,9 +64,8 @@
     if (/cremosa/.test(t)) a.linea = 'cremosa';
     else if (/\b(natural|blanca)\b/.test(t) && !a.lactosa) { a.linea = 'natural'; a.lactosa = false; }
     if (/vainilla/.test(t)) a.sabor = 'vainilla';
-    if (/\bedge\b/.test(t)) a.envase = 'Edge';
-    else if (/\bmid\b/.test(t)) a.envase = 'Mid';
-    else if (/\bleaf\b/.test(t)) a.envase = 'Leaf';
+    const envases = Array.from(new Set(cat.map(p => p.envase).concat(cat.map(p => p.envaseCandidato)).concat(['Edge', 'Mid', 'Leaf']).filter(Boolean)));
+    for (const e of envases) if (palabra(norm(e)).test(t)) { a.envase = e; break; }
     const v = volumen(t); if (v) a.ml = v;
     const u = unidades(t); if (u) a.unidades = u;
     return a;
@@ -100,6 +106,8 @@
         if (!env) return false;
       } else if (k === 'linea') {
         if (item.linea !== v) return false;
+      } else if (k === 'categoria') {
+        if (norm(item.categoria || 'leche') !== norm(v)) return false;
       } else if (k === 'sabor') {
         if (item.sabor !== v) return false;
       } else if (item[k] !== v) return false;
@@ -119,7 +127,10 @@
   function porEan(ean) { return D().catalogo.find(p => p.ean === ean) || null; }
   function ofertasDe(id) { return D().observaciones.filter(o => o.para.includes(id)); }
 
+  const esLeche = p => !p.categoria || norm(p.categoria) === 'leche';
+  const cap = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
   function nombre(p) {
+    if (!esLeche(p)) return [cap(p.categoria), p.variedad, p.sabor].filter(Boolean).join(' ');
     const partes = ['Leche', p.grasa];
     if (p.linea === 'sin lactosa') partes.push('sin lactosa');
     if (p.linea === 'zerolacto') partes.push('Zerolacto');
@@ -128,11 +139,12 @@
     return partes.join(' ');
   }
   function medida(p) {
-    const v = p.ml >= 1000 ? (p.ml / 1000) + ' L' : p.ml + ' ml';
+    const fmt = (n, chico, grande) => n >= 1000 ? (n / 1000).toLocaleString('es-CL') + ' ' + grande : n + ' ' + chico;
+    const v = p.ml ? fmt(p.ml, 'ml', 'L') : p.g ? fmt(p.g, 'g', 'kg') : p.cuenta ? p.cuenta + ' un' : '';
     return p.unidades > 1 ? p.unidades + ' × ' + v : v;
   }
   function envaseTexto(p) {
-    if (p.envase) return 'Caja ' + p.envase;
+    if (p.envase) return esLeche(p) ? 'Caja ' + p.envase : p.envase;
     if (p.envaseCandidato) return 'Envase por confirmar (' + p.envaseCandidato + ' candidato)';
     return 'Envase no informado';
   }
@@ -185,26 +197,44 @@
     return { tipo: 'no_confirmado', codigo: code, motivo: 'El código es válido, pero no está en el catálogo del piloto (20 presentaciones de leche en Chile).' };
   }
 
+  const clave = p => [p.categoria || 'leche', p.marca, p.grasa, p.lactosa, p.linea, p.sabor || '', p.variedad || '', p.ml, p.g, p.cuenta, p.unidades].join('|');
   function porNombre(texto) {
     const q = parseConsulta(texto);
+    // Un número de unidades puede ser el contenido (pañales de 48 unidades) y no un pack
+    if (typeof q.attrs.unidades === 'number' && q.attrs.unidades > 1 && D().catalogo.some(p => p.cuenta === q.attrs.unidades)) { q.attrs.cuenta = q.attrs.unidades; delete q.attrs.unidades; }
     let cands = D().catalogo.filter(p => encaja(p, q.attrs) && !excluido(p, q.exclusiones));
+    // "caja" o "bolsa" pueden ser palabras comunes y no el envase: si nada encaja, reintentar sin envase
+    if (!cands.length && q.attrs.envase) { const sin = Object.assign({}, q.attrs); delete sin.envase; cands = D().catalogo.filter(p => encaja(p, sin) && !excluido(p, q.exclusiones)); }
+    // Variedad libre (otras categorías): una palabra de la consulta que distingue entre candidatos
+    const vars = cands.filter(p => p.variedad);
+    if (vars.length) {
+      const ws = q.texto.split(/\s+/);
+      // Frases de dos palabras primero ("grado 2", "talla g"), luego palabras sueltas
+      const frases = ws.slice(0, -1).map((w, i) => w + ' ' + ws[i + 1]);
+      const sueltas = ws.filter(w => w.length >= 2 && !/^\d+$/.test(w));
+      const tiene = (p, f) => (' ' + norm(p.variedad) + ' ').includes(' ' + f + ' ');
+      frases.forEach(f => { const con = cands.filter(p => p.variedad && tiene(p, f)); if (con.length && con.length < cands.length) cands = con; });
+      sueltas.forEach(w => {
+        const con = cands.filter(p => p.variedad && norm(p.variedad).split(' ').some(x => x === w || (w.length >= 4 && x.startsWith(w))));
+        if (con.length && con.length < cands.length) cands = con;
+      });
+    }
     // Si no menciona pack, preferir unidades sueltas
     if (!q.attrs.unidades) { const u = cands.filter(p => p.unidades === 1); if (u.length) cands = u; }
     // Si no menciona lactosa ni línea, preferir la línea natural cuando hay ambas (y avisar)
     if (!cands.length) return { tipo: 'sin_resultados', consulta: q, mensaje: 'No encontramos esa presentación en el catálogo del piloto. Prueba con la marca, la variedad y el volumen, o con el código de barras.' };
     if (cands.length === 1) return { tipo: 'ficha', producto: cands[0], via: 'nombre', consulta: q };
     // ¿Difieren solo por envase?
-    const clave = p => [p.marca, p.grasa, p.lactosa, p.linea, p.sabor || '', p.ml, p.unidades].join('|');
     const claves = new Set(cands.map(clave));
     if (claves.size === 1) return { tipo: 'eleccion', opciones: cands, via: 'nombre', consulta: q };
     // Falta un atributo: indicar cuál
-    const faltan = ['marca', 'grasa', 'lactosa', 'ml'].filter(k => new Set(cands.map(p => p[k])).size > 1);
+    const faltan = ['categoria', 'marca', 'grasa', 'lactosa', 'variedad', 'ml', 'g', 'cuenta'].filter(k => new Set(cands.map(p => p[k])).size > 1);
     return { tipo: 'variedad', opciones: cands, faltan, consulta: q };
   }
 
   /* ---------- Comparación de dos registros (reglas 6.3) ---------- */
   // registro: { ean?, marca?, grasa?, lactosa?, linea?, sabor?, ml?, unidades?, envase?, verificado? }
-  const DISCRIMINANTES = ['marca', 'grasa', 'lactosa', 'linea', 'sabor', 'ml', 'unidades', 'envase'];
+  const DISCRIMINANTES = ['categoria', 'marca', 'grasa', 'lactosa', 'linea', 'sabor', 'variedad', 'ml', 'g', 'cuenta', 'unidades', 'envase'];
   function comparar(a, b) {
     const motivos = [];
     const eA = a.ean, eB = b.ean;
@@ -228,7 +258,7 @@
   }
 
   function registroDe(p) {
-    return { ean: p.ean || undefined, marca: p.marca, grasa: p.grasa, lactosa: p.lactosa, linea: p.linea, sabor: p.sabor, ml: p.ml, unidades: p.unidades, envase: p.envase || undefined };
+    return { ean: p.ean || undefined, categoria: p.categoria || undefined, variedad: p.variedad || undefined, g: p.g || undefined, cuenta: p.cuenta || undefined, marca: p.marca, grasa: p.grasa, lactosa: p.lactosa, linea: p.linea, sabor: p.sabor, ml: p.ml, unidades: p.unidades, envase: p.envase || undefined };
   }
 
   /* ---------- Revisión de catálogo (empresas) ---------- */
@@ -274,8 +304,8 @@
     else if (q) r = identificar(q);
     else return { status: 400, body: { error: 'Indica ean, q o id.' } };
     const ficha = p => ({
-      id_piloto: p.id, ean: p.ean, estado_ean: p.estadoEan, marca: p.marca, variedad: nombre(p),
-      envase: p.envase, volumen_ml: p.ml, unidades: p.unidades,
+      id_piloto: p.id, ean: p.ean, estado_ean: p.estadoEan, marca: p.marca, nombre: nombre(p), variedad: p.variedad || null,
+      categoria: p.categoria || 'leche', envase: p.envase, volumen_ml: p.ml || null, peso_g: p.g || null, cantidad_un: p.cuenta || null, unidades: p.unidades,
       estado: p.estadoEan === 'documentado' ? 'coincidencia_exacta' : (p.ean ? 'ean_candidato' : 'sin_ean'),
       precio_clp: null, stock: null,
       tiendas_mismo_ean: ofertasDe(p.id).filter(o => o.identidad === 'mismo_ean').map(o => o.tienda),
@@ -287,5 +317,5 @@
     return { status: 404, body: { estado: 'sin_resultados' } };
   }
 
-  root.USKU = { norm, eanValido, parseConsulta, atributosDe, identificar, porCodigo, porNombre, comparar, registroDe, porId, porEan, ofertasDe, nombre, medida, envaseTexto, parseCSV, revisarFila, apiProductos };
+  root.USKU = { clave, esLeche, norm, eanValido, parseConsulta, atributosDe, identificar, porCodigo, porNombre, comparar, registroDe, porId, porEan, ofertasDe, nombre, medida, envaseTexto, parseCSV, revisarFila, apiProductos };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

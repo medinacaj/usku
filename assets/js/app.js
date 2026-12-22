@@ -23,12 +23,14 @@
   function carton(p) {
     const env = (p.envase || p.envaseCandidato || '').toLowerCase();
     const pal = env === 'edge' ? ['#2F6B52', '#1F4A3A', '#8FB9A3'] : env === 'mid' ? ['#2F4E7A', '#223A5E', '#93AECF'] : env === 'leaf' ? ['#9A6B22', '#6E4C17', '#D9BC86'] : ['#6F6C63', '#4C4A44', '#BEBAAE'];
-    const linea = p.linea === 'natural' ? '' : p.linea === 'sin lactosa' ? 'SIN LACTOSA' : p.linea.toUpperCase();
-    const vol = p.ml >= 1000 ? (p.ml / 1000) + ' L' : p.ml + ' ml';
-    const grasa = p.grasa.charAt(0).toUpperCase() + p.grasa.slice(1);
+    const leche = U.esLeche(p);
+    const linea = !leche ? String(p.categoria || '').toUpperCase() : p.linea === 'natural' ? '' : p.linea === 'sin lactosa' ? 'SIN LACTOSA' : p.linea.toUpperCase();
+    const marcaArt = leche ? 'Leche' : (p.marca || '');
+    const vol = U.medida(Object.assign({}, p, { unidades: 1 }));
+    const grasa = leche ? p.grasa.charAt(0).toUpperCase() + p.grasa.slice(1) : (p.variedad || '');
     const cap = env === 'edge' ? `<rect x="90" y="18" width="40" height="14" rx="4" fill="${pal[0]}"/><ellipse cx="110" cy="18" rx="20" ry="6" fill="${pal[1]}"/>` : '';
     const pack = p.unidades > 1 ? `<text x="100" y="300" text-anchor="middle" font-family="DM Mono, monospace" font-size="13" fill="#fff">${p.unidades} × ${vol}</text>` : `<text x="100" y="302" text-anchor="middle" font-family="Manrope, sans-serif" font-weight="700" font-size="24" fill="#fff">${vol}</text>`;
-    return `<svg viewBox="0 0 240 340" role="img" aria-label="Ilustración de referencia: leche ${esc(p.grasa)} ${esc(linea.toLowerCase())} ${esc(vol)}">
+    return `<svg viewBox="0 0 240 340" role="img" aria-label="Ilustración de referencia: ${esc(U.nombre(p))} ${esc(vol)}">
       <ellipse cx="120" cy="328" rx="96" ry="8" fill="#000" opacity=".08"/>
       <path d="M40 60 L160 60 L200 40 L80 40 Z" fill="#F4F2EB"/>
       <path d="M40 60 L100 30 L160 60 Z" fill="#fff"/>
@@ -38,7 +40,7 @@
       <rect x="168" y="80" width="24" height="70" fill="#fff" opacity=".7" transform="skewY(-26.5) translate(0 84)"/>
       <rect x="40" y="60" width="120" height="260" fill="#FBFAF6"/>
       <text x="100" y="100" text-anchor="middle" font-family="DM Mono, monospace" font-size="8.5" letter-spacing="2" fill="${pal[1]}">${esc(linea)}</text>
-      <text x="100" y="140" text-anchor="middle" font-family="Bodoni Moda, Georgia, serif" font-style="italic" font-size="38" fill="${pal[1]}">Leche</text>
+      <text x="100" y="140" text-anchor="middle" font-family="Bodoni Moda, Georgia, serif" font-style="italic" font-size="${marcaArt.length > 7 ? 26 : 38}" fill="${pal[1]}">${esc(marcaArt)}</text>
       <text x="100" y="162" text-anchor="middle" font-family="DM Sans, sans-serif" font-weight="700" font-size="12" fill="${pal[1]}">${esc(grasa)}${p.sabor ? ' · ' + esc(p.sabor) : ''}</text>
       <path d="M40 215 C70 195 110 230 160 205 L160 320 L40 320 Z" fill="${pal[2]}"/>
       <path d="M40 240 C75 220 115 255 160 232 L160 320 L40 320 Z" fill="${pal[0]}"/>
@@ -51,12 +53,13 @@
   function crumb(items) { return `<div class="crumb">${items.map((t, i) => i === 0 ? `<span class="u-label">${esc(t)}</span>` : `<span>${esc(t)}</span>`).join('')}</div>`; }
   function chip(estado, texto) { return `<span class="u-chip"${estado ? ` data-status="${estado}"` : ''}>${esc(texto)}</span>`; }
   function titulo(p) {
+    if (!U.esLeche(p)) return `${esc(p.categoria.charAt(0).toUpperCase() + p.categoria.slice(1))} <em>${esc(p.variedad || p.marca)}</em> <small>/ ${esc(U.medida(p))}</small>`;
     const base = 'Leche ' + p.grasa;
     const em = p.linea === 'natural' ? (p.sabor || 'natural') : p.linea === 'zerolacto' ? 'Zerolacto' : p.linea === 'cremosa' ? 'Cremosa' : 'sin lactosa';
     return `${esc(base)} <em>${esc(em)}</em> <small>/ ${esc(U.medida(p))}</small>`;
   }
   function hermanos(p) {
-    return DATA.catalogo.filter(o => o.id !== p.id && o.marca === p.marca && o.grasa === p.grasa && o.lactosa === p.lactosa && o.linea === p.linea && o.ml === p.ml && o.unidades === p.unidades);
+    return DATA.catalogo.filter(o => o.id !== p.id && U.clave(o) === U.clave(p));
   }
 
   /* ---------- Vistas ---------- */
@@ -64,14 +67,14 @@
     main.innerHTML = `
     <div class="home">
       <div class="left">
-        ${crumb(['Piloto Chile', 'Lácteos'])}
+        ${crumb(['Piloto Chile', 'Catálogo en revisión'])}
         <h1 class="u-title">¿Es el mismo <em>producto?</em></h1>
         <p class="lead">Escribe el nombre o el código de barras de un producto. USKU te dice cuál es exactamente, en qué tiendas es el mismo y cuáles solo se parecen.</p>
         <ol class="steps"><li><b>Busca</b> por nombre, enlace o código</li><li><b>Confirma</b> tu presentación</li><li><b>Compara</b> tiendas con el mismo código</li></ol>
         <form class="u-search" role="search" aria-label="Identificar producto" novalidate>
           ${LUPA}
           <input id="q" type="search" name="q" autocomplete="off" placeholder="Nombre, enlace o código" aria-label="Nombre, enlace o código" aria-describedby="feedback" value="${esc(state.consulta)}">
-          <button class="u-icon" type="button" id="scan" aria-label="Escanear código (simulación)">${SCAN}</button>
+          <button class="u-icon" type="button" id="scan" aria-label="Escanear código de barras">${SCAN}</button>
           <button class="u-btn" type="submit">Identificar ${ARROW}</button>
         </form>
         <div class="u-state" id="feedback" role="status" aria-live="polite"></div>
@@ -86,12 +89,20 @@
     const msg = (t, bad) => { fb.textContent = t; fb.toggleAttribute('data-error', !!bad); q.setAttribute('aria-invalid', String(!!bad)); };
     form.onsubmit = e => { e.preventDefault(); buscar(q.value, msg); };
     q.oninput = () => { msg(''); $('#results').innerHTML = ''; };
-    $('#scan').onclick = () => { q.value = ESCANER_DEMO; msg('Simulación: se cargó un código de ejemplo. No se usa la cámara.'); q.focus(); };
+    $('#scan').onclick = () => abrirEscaner(q, msg);
     $('#try').onclick = () => { q.value = EJEMPLO; buscar(EJEMPLO, msg); };
-    if (params.get('escanear')) $('#scan').click();
+    if (params.get('escanear')) { history.replaceState(null, '', '#/'); $('#scan').click(); }
     else if (params.get('q')) { q.value = params.get('q'); buscar(params.get('q'), msg); }
   }
 
+  function abrirEscaner(q, msg) {
+    if (!window.USKUScanner) { q.value = ESCANER_DEMO; msg('El lector no está disponible. Se cargó un código de ejemplo.'); return; }
+    window.USKUScanner.open({
+      demo: ESCANER_DEMO,
+      onCode: code => { q.value = code; msg('Código leído: ' + code); buscar(code, msg); },
+      onClose: () => q.focus()
+    });
+  }
   function panelProyecto(focusLink) {
     const panel = $('#panel');
     panel.innerHTML = `
@@ -134,7 +145,7 @@
       return;
     }
     if (r.tipo === 'variedad') {
-      const nombres = { marca: 'la marca', grasa: 'la variedad (entera, semidescremada o descremada)', lactosa: 'si es sin lactosa', ml: 'el volumen' };
+      const nombres = { categoria: 'el tipo de producto', marca: 'la marca', grasa: 'la variedad (entera, semidescremada o descremada)', lactosa: 'si es sin lactosa', variedad: 'la variedad', ml: 'el volumen', g: 'el peso', cuenta: 'la cantidad de unidades' };
       msg('Hay ' + r.opciones.length + ' presentaciones posibles. Falta ' + r.faltan.map(f => nombres[f]).join(', ') + '.');
       res.innerHTML = r.opciones.map(o => `<a class="u-card opt" href="#/producto/${o.id}"><span><b>${esc(o.marca)} · ${esc(U.nombre(o).replace(/^Leche /, ''))}</b><br><span class="muted small">${esc(U.medida(o))} · ${esc(U.envaseTexto(o))}</span></span><code class="u-code">${esc(o.id)}</code></a>`).join('');
       return;
@@ -156,7 +167,7 @@
           <div class="art art--${(o.envase || 'none').toLowerCase()}">${carton(o)}</div>
           <div>
             <div class="u-label">0${i + 1} / Envase</div>
-            <h2>${esc(o.envase ? 'Caja ' + o.envase : o.id)}</h2>
+            <h2>${esc(o.envase ? U.envaseTexto(o) : o.id)}</h2>
             <p class="ean">EAN ${esc(o.ean || 'no documentado')}</p>
             <a class="u-btn" href="#/producto/${o.id}">Elegir ${esc(o.envase || o.id)} ${ARROW}</a>
           </div>
@@ -194,7 +205,7 @@
           <figcaption class="u-label" style="display:block">Ilustración de referencia</figcaption>
         </figure>
         <div>
-          ${crumb([p.marca, p.envase ? 'Caja ' + p.envase : U.medida(p)])}
+          ${crumb([p.marca, p.envase ? U.envaseTexto(p) : U.medida(p)])}
           <h1>${titulo(p)}</h1>
           <div class="facts">
             <div class="u-row"><span>Identificador del piloto</span><code class="u-code">${esc(p.id)}</code></div>
@@ -237,14 +248,14 @@
     const varios = ps.length > 1;
     const mismo = U.ofertasDe(p.id).filter(o => o.identidad === 'mismo_ean').length;
     const h1 = varios ? 'Cada caja, <em>por separado.</em>' : mismo >= 2 ? 'La misma caja, <em>dos tiendas.</em>' : 'Tiendas <em>observadas.</em>';
-    let html = `${crumb([p.marca, p.linea === 'natural' ? p.grasa : p.linea, U.medida(p)])}<h1 class="page-title">${h1}</h1>`;
+    let html = `${crumb([p.marca, U.esLeche(p) ? (p.linea === 'natural' ? p.grasa : p.linea) : (p.variedad || p.categoria), U.medida(p)])}<h1 class="page-title">${h1}</h1>`;
     ps.forEach(x => {
-      html += `<div class="subhead"><div class="pres"><b>${esc(x.envase ? 'Caja ' + x.envase : U.nombre(x))}</b><span>${x.ean ? 'EAN ' + esc(x.ean) : esc(x.id)}</span></div><span class="u-label">Precios con fecha y fuente</span></div>`;
+      html += `<div class="subhead"><div class="pres"><b>${esc(x.envase ? U.envaseTexto(x) : U.nombre(x))}</b><span>${x.ean ? 'EAN ' + esc(x.ean) : esc(x.id)}</span></div><span class="u-label">Precios con fecha y fuente</span></div>`;
       html += tablaTiendas(x);
     });
     // Tarjetas laterales: otra presentación y envases por confirmar
     const cards = [];
-    if (!varios) hermanos(p).forEach(h => cards.push(`<a class="side-card" href="#/producto/${h.id}"><span class="card-label">Otra presentación</span><span class="go" aria-hidden="true">→</span><h3>${esc(h.envase ? 'Caja ' + h.envase : h.id)}</h3><p>EAN ${esc(h.ean || 'no documentado')}. ${U.ofertasDe(h.id).some(o => o.identidad === 'mismo_ean') ? 'Tiene ofertas con el mismo código.' : 'El piloto aún no cuenta con una oferta confirmada para este envase.'}</p></a>`));
+    if (!varios) hermanos(p).forEach(h => cards.push(`<a class="side-card" href="#/producto/${h.id}"><span class="card-label">Otra presentación</span><span class="go" aria-hidden="true">→</span><h3>${esc(h.envase ? U.envaseTexto(h) : h.id)}</h3><p>EAN ${esc(h.ean || 'no documentado')}. ${U.ofertasDe(h.id).some(o => o.identidad === 'mismo_ean') ? 'Tiene ofertas con el mismo código.' : 'El piloto aún no cuenta con una oferta confirmada para este envase.'}</p></a>`));
     const amb = [];
     ps.forEach(x => U.ofertasDe(x.id).filter(o => o.identidad === 'ambigua').forEach(o => { if (!amb.includes(o)) amb.push(o); }));
     amb.forEach(o => cards.push(`<a class="side-card" href="${esc(o.url)}" target="_blank" rel="noopener"><span class="card-label">Envase por confirmar</span><span class="go" aria-hidden="true">↗</span><h3>${esc(o.tienda)}</h3><p>${esc(o.nota)}</p></a>`));

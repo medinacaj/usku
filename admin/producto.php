@@ -8,11 +8,23 @@ $p = $id !== '' ? producto($id) : null;
 if ($id !== '' && !$p) { http_response_code(404); exit('Producto no encontrado.'); }
 $nuevo = !$p;
 $errores = [];
+function prefijo(string $cat): string {
+    $m = ['leche' => 'LCH', 'aceite' => 'ACE', 'arroz' => 'ARR', 'pañales' => 'PAN'];
+    $c = mb_strtoupper(preg_replace('/[^a-z]/', '', iconv('UTF-8', 'ASCII//TRANSLIT', $cat) ?: 'OTR'));
+    return 'CL-' . ($m[$cat] ?? (substr($c, 0, 3) ?: 'OTR')) . '-';
+}
+function siguiente_id(string $cat): string {
+    $pre = prefijo($cat);
+    $st = db()->prepare('SELECT id FROM productos WHERE id LIKE ? ORDER BY id DESC LIMIT 1');
+    $st->execute([$pre . '%']);
+    $u = (string)$st->fetchColumn();
+    return $pre . str_pad((string)($u ? (int)substr($u, strlen($pre)) + 1 : 1), 3, '0', STR_PAD_LEFT);
+}
+$sugeridos = [];
+foreach (array_keys(CATEGORIAS) as $c) $sugeridos[$c] = siguiente_id($c);
 
 if ($nuevo) {
-    $ultimo = (string)$pdo->query("SELECT id FROM productos WHERE id LIKE 'CL-LCH-%' ORDER BY id DESC LIMIT 1")->fetchColumn();
-    $sig = $ultimo ? 'CL-LCH-' . str_pad((string)((int)substr($ultimo, 7) + 1), 3, '0', STR_PAD_LEFT) : 'CL-LCH-001';
-    $p = ['id' => $sig, 'marca' => '', 'grasa' => 'entera', 'linea' => 'natural', 'sabor' => '', 'ml' => 1000, 'unidades' => 1, 'envase' => '', 'envase_candidato' => '', 'ean' => '', 'estado_ean' => '', 'pack_tienda' => 0, 'activo' => 1, 'fuentes' => []];
+    $p = ['id' => siguiente_id('leche'), 'categoria' => 'leche', 'variedad' => '', 'marca' => '', 'grasa' => 'entera', 'linea' => 'natural', 'sabor' => '', 'contenido' => 1000, 'unidad' => 'ml', 'unidades' => 1, 'envase' => '', 'envase_candidato' => '', 'ean' => '', 'estado_ean' => '', 'pack_tienda' => 0, 'activo' => 1, 'fuentes' => []];
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -36,8 +48,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $n = [
         'id' => $nuevo ? strtoupper(post('id')) : $p['id'],
+        'categoria' => mb_strtolower(post('categoria', 'leche')), 'variedad' => post('variedad'),
         'marca' => post('marca'), 'grasa' => post('grasa'), 'linea' => post('linea'), 'sabor' => post('sabor'),
-        'ml' => (int)post('ml'), 'unidades' => (int)post('unidades', '1'),
+        'contenido' => (int)post('contenido'), 'unidad' => post('unidad', 'ml'), 'unidades' => (int)post('unidades', '1'),
         'envase' => post('envase'), 'envase_candidato' => post('envase_candidato'),
         'ean' => preg_replace('/\D/', '', post('ean')), 'estado_ean' => post('estado_ean'),
         'pack_tienda' => isset($_POST['pack_tienda']) ? 1 : 0,
@@ -52,12 +65,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!preg_match('/^[A-Z0-9-]{3,20}$/', $n['id'])) $errores[] = 'El código USKU solo admite mayúsculas, números y guiones (3 a 20).';
     if ($nuevo) { $st = $pdo->prepare('SELECT 1 FROM productos WHERE id = ?'); $st->execute([$n['id']]); if ($st->fetch()) $errores[] = 'Ya existe un producto con el código ' . $n['id'] . '.'; }
     if ($n['marca'] === '') $errores[] = 'Indica la marca.';
-    if (!isset(GRASAS[$n['grasa']])) $errores[] = 'Elige el tipo de leche.';
-    if (!isset(LINEAS[$n['linea']])) $errores[] = 'Elige la línea.';
-    if ($n['ml'] < 1 || $n['ml'] > 100000) $errores[] = 'El volumen debe estar en mililitros (1 L = 1000).';
+    if (!preg_match('/^[\p{L} ]{3,40}$/u', $n['categoria'])) $errores[] = 'Indica la categoría (por ejemplo: leche, aceite, arroz, pañales).';
+    $esLeche = $n['categoria'] === 'leche';
+    if ($esLeche) {
+        if (!isset(GRASAS[$n['grasa']])) $errores[] = 'Elige el tipo de leche.';
+        if (!isset(LINEAS[$n['linea']])) $errores[] = 'Elige la línea.';
+        $n['variedad'] = '';
+        $n['unidad'] = 'ml';
+    } else {
+        $n['grasa'] = ''; $n['linea'] = '';
+        if ($n['variedad'] === '') $errores[] = 'Indica la variedad (por ejemplo: maravilla, grado 2, talla G).';
+    }
+    if (!isset(UNIDADES_MEDIDA[$n['unidad']])) $errores[] = 'Elige la unidad del contenido.';
+    if ($n['contenido'] < 1 || $n['contenido'] > 1000000) $errores[] = 'El contenido debe ser un número: mililitros (1 L = 1000), gramos (1 kg = 1000) o unidades.';
+    $n['envase'] = mb_substr($n['envase'], 0, 20); $n['envase_candidato'] = mb_substr($n['envase_candidato'], 0, 20);
     if ($n['unidades'] < 1 || $n['unidades'] > 500) $errores[] = 'Las unidades deben ser 1 o más.';
-    if ($n['envase'] !== '' && !in_array($n['envase'], ENVASES, true)) $errores[] = 'Envase no válido.';
-    if ($n['envase_candidato'] !== '' && !in_array($n['envase_candidato'], ENVASES, true)) $errores[] = 'Envase candidato no válido.';
     if ($n['ean'] !== '') {
         if (!ean_valido($n['ean'])) $errores[] = 'El EAN ' . $n['ean'] . ' no supera el dígito de control. Revísalo en la etiqueta.';
         if (!isset(ESTADOS_EAN[$n['estado_ean']])) $errores[] = 'Indica si el EAN está documentado o es candidato.';
@@ -67,13 +89,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$fuentes) $errores[] = 'Agrega al menos una fuente (ficha del fabricante o de la tienda).';
 
     if (!$errores) {
-        $lact = in_array($n['linea'], ['sin lactosa', 'zerolacto'], true) ? 1 : 0;
-        $vals = [$n['marca'], $n['grasa'], $n['linea'], $lact, $n['sabor'] ?: null, $n['ml'], $n['unidades'], $n['envase'] ?: null, $n['envase_candidato'] ?: null, $n['ean'] ?: null, $n['estado_ean'] ?: null, $n['pack_tienda'], ahora()];
+        $lact = $esLeche ? (in_array($n['linea'], ['sin lactosa', 'zerolacto'], true) ? 1 : 0) : null;
+        $vals = [$n['categoria'], $n['variedad'] ?: null, $n['marca'], $n['grasa'] ?: null, $n['linea'] ?: null, $lact, $n['sabor'] ?: null, $n['contenido'], $n['unidad'], $n['unidades'], $n['envase'] ?: null, $n['envase_candidato'] ?: null, $n['ean'] ?: null, $n['estado_ean'] ?: null, $n['pack_tienda'], ahora()];
         $pdo->beginTransaction();
         if ($nuevo) {
-            $pdo->prepare('INSERT INTO productos (marca, grasa, linea, lactosa, sabor, ml, unidades, envase, envase_candidato, ean, estado_ean, pack_tienda, actualizado, id, activo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)')->execute(array_merge($vals, [$n['id']]));
+            $pdo->prepare('INSERT INTO productos (categoria, variedad, marca, grasa, linea, lactosa, sabor, contenido, unidad, unidades, envase, envase_candidato, ean, estado_ean, pack_tienda, actualizado, id, activo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)')->execute(array_merge($vals, [$n['id']]));
         } else {
-            $pdo->prepare('UPDATE productos SET marca=?, grasa=?, linea=?, lactosa=?, sabor=?, ml=?, unidades=?, envase=?, envase_candidato=?, ean=?, estado_ean=?, pack_tienda=?, actualizado=? WHERE id=?')->execute(array_merge($vals, [$n['id']]));
+            $pdo->prepare('UPDATE productos SET categoria=?, variedad=?, marca=?, grasa=?, linea=?, lactosa=?, sabor=?, contenido=?, unidad=?, unidades=?, envase=?, envase_candidato=?, ean=?, estado_ean=?, pack_tienda=?, actualizado=? WHERE id=?')->execute(array_merge($vals, [$n['id']]));
             $pdo->prepare('DELETE FROM fuentes WHERE producto_id = ?')->execute([$n['id']]);
         }
         $if = $pdo->prepare('INSERT INTO fuentes (producto_id, nombre, url, orden) VALUES (?,?,?,?)');
@@ -104,17 +126,24 @@ cabecera($nuevo ? 'Nuevo producto' : $p['id'], $u, 'productos');
   <?= csrf_campo() ?>
   <fieldset><legend>Identidad</legend>
     <label>Código USKU <input name="id" value="<?= h($p['id']) ?>" <?= $nuevo ? 'required' : 'readonly' ?> pattern="[A-Za-z0-9\-]{3,20}"><small><?= $nuevo ? 'Sugerido automáticamente. No se puede cambiar después.' : 'No se puede cambiar.' ?></small></label>
+    <label>Categoría <input name="categoria" id="categoria" value="<?= h($p['categoria']) ?>" required maxlength="40" list="categorias"><small>Elige una o escribe otra nueva en minúsculas.</small></label>
+    <datalist id="categorias"><?php foreach (CATEGORIAS as $k => $t) echo '<option value="' . h($k) . '">'; ?></datalist>
     <label>Marca <input name="marca" value="<?= h($p['marca']) ?>" required maxlength="80" list="marcas"></label>
-    <datalist id="marcas"><option value="Colun"><option value="Soprole"></datalist>
-    <label>Tipo <select name="grasa"><?= $sel(GRASAS, $p['grasa']) ?></select></label>
+    <datalist id="marcas"><?php foreach ($pdo->query('SELECT DISTINCT marca FROM productos ORDER BY marca') as $m) echo '<option value="' . h($m['marca']) . '">'; ?></datalist>
+    <div class="solo-leche">
+    <label>Tipo de leche <select name="grasa"><?= $sel(GRASAS, $p['grasa']) ?></select></label>
     <label>Línea <select name="linea"><?= $sel(LINEAS, $p['linea']) ?></select><small>Sin lactosa y Zerolacto se marcan solos como libres de lactosa.</small></label>
+    </div>
+    <label class="solo-otras">Variedad <input name="variedad" value="<?= h($p['variedad']) ?>" maxlength="120" placeholder="Ej.: maravilla · grado 2 · talla G"><small>Lo que distingue esta presentación de otras de la misma marca.</small></label>
     <label>Sabor <input name="sabor" value="<?= h($p['sabor']) ?>" maxlength="60" placeholder="Vacío si es natural"></label>
   </fieldset>
   <fieldset><legend>Presentación</legend>
-    <label>Volumen por unidad (ml) <input name="ml" type="number" min="1" value="<?= h($p['ml']) ?>" required><small>1 L = 1000 · 200 cc = 200</small></label>
+    <label>Contenido por unidad <input name="contenido" type="number" min="1" value="<?= h($p['contenido']) ?>" required><small>1 L = 1000 ml · 1 kg = 1000 g · 200 cc = 200 ml</small></label>
+    <label>Medido en <select name="unidad" id="unidad"><?= $sel(UNIDADES_MEDIDA, $p['unidad']) ?></select></label>
     <label>Unidades <input name="unidades" type="number" min="1" value="<?= h($p['unidades']) ?>" required><small>1 si es una caja suelta; 6 si es un pack de seis.</small></label>
-    <label>Envase confirmado <select name="envase"><?= $sel(ENVASES, $p['envase'], 'No informado') ?></select></label>
-    <label>Envase candidato <select name="envase_candidato"><?= $sel(ENVASES, $p['envase_candidato'], 'Ninguno') ?></select><small>Úsalo si la fuente sugiere un envase pero no lo confirma.</small></label>
+    <label>Envase confirmado <input name="envase" value="<?= h($p['envase']) ?>" maxlength="20" list="envases" placeholder="Vacío si no se sabe"><small>Solo si cambia el código de barras: Mid o Edge en leche; botella, bolsa o caja en otras.</small></label>
+    <label>Envase candidato <input name="envase_candidato" value="<?= h($p['envase_candidato']) ?>" maxlength="20" list="envases" placeholder="Ninguno"><small>Úsalo si la fuente sugiere un envase pero no lo confirma.</small></label>
+    <datalist id="envases"><?php foreach (array_merge(ENVASES, ['Botella', 'Bolsa', 'Caja', 'Doypack', 'Lata']) as $e) echo '<option value="' . h($e) . '">'; ?></datalist>
     <label class="check"><input type="checkbox" name="pack_tienda" <?= $p['pack_tienda'] ? 'checked' : '' ?>> Es un pack armado por la tienda</label>
   </fieldset>
   <fieldset><legend>Código de barras</legend>
@@ -129,6 +158,20 @@ cabecera($nuevo ? 'Nuevo producto' : $p['id'], $u, 'productos');
   <div class="full"><?= campo_motivo() ?><button class="u-btn" name="accion" value="guardar"><?= $nuevo ? 'Crear producto' : 'Guardar cambios' ?></button></div>
 </form>
 
+<script>
+{
+  const cat = document.getElementById('categoria'), un = document.getElementById('unidad'), id = document.querySelector('[name=id]');
+  const sug = <?= json_encode($sugeridos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>, nuevo = <?= $nuevo ? 'true' : 'false' ?>;
+  const ver = () => {
+    const leche = cat.value.trim().toLowerCase() === 'leche';
+    document.querySelectorAll('.solo-leche').forEach(e => e.hidden = !leche);
+    document.querySelectorAll('.solo-otras').forEach(e => e.hidden = leche);
+    if (leche) un.value = 'ml';
+    if (nuevo && sug[cat.value.trim().toLowerCase()] && /^CL-[A-Z]{3}-\d{3}$/.test(id.value)) id.value = sug[cat.value.trim().toLowerCase()];
+  };
+  cat.addEventListener('input', ver); ver();
+}
+</script>
 <?php if (!$nuevo): ?>
 <details class="danger"><summary>Desactivar o borrar</summary>
   <p>Desactivar lo oculta del sitio y conserva su historial y precios. Borrar elimina también sus fuentes, precios y vínculos con tiendas.</p>

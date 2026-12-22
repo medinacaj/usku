@@ -57,3 +57,6 @@ pre{white-space:pre-wrap;background:#fff;border:1px solid var(--usku-color-line)
 .note{background:var(--usku-color-panel);border-radius:14px;padding:14px 18px}
 @media(max-width:800px){.grid2{grid-template-columns:1fr}.pair{grid-template-columns:1fr}.top .u-nav{order:3;flex-basis:100%;overflow-x:auto;flex-wrap:nowrap}.tbl{font-size:14px}.wrap{padding:0 16px 40px}}
 @media(max-width:600px){.tbl thead{display:none}.tbl tr{display:block;border-bottom:1px solid var(--usku-color-line);padding:8px 0}.tbl td{display:block;border:0;padding:3px 0}}
+
+.form [hidden]{display:none!important}
+.solo-leche{display:grid;gap:14px}

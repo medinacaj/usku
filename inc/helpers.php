@@ -4,6 +4,8 @@ declare(strict_types=1);
 const GRASAS = ['entera' => 'Entera', 'semidescremada' => 'Semidescremada', 'descremada' => 'Descremada'];
 const LINEAS = ['natural' => 'Natural', 'sin lactosa' => 'Sin lactosa', 'zerolacto' => 'Zerolacto', 'cremosa' => 'Cremosa'];
 const ENVASES = ['Mid', 'Edge', 'Leaf'];
+const CATEGORIAS = ['leche' => 'Leche', 'aceite' => 'Aceite', 'arroz' => 'Arroz', 'pañales' => 'Pañales'];
+const UNIDADES_MEDIDA = ['ml' => 'ml (líquidos)', 'g' => 'g (sólidos)', 'un' => 'unidades (por ejemplo, pañales)'];
 const ESTADOS_EAN = ['documentado' => 'Documentado (ficha legible del fabricante)', 'candidato' => 'Candidato (falta confirmar con la etiqueta)'];
 const IDENTIDADES = ['mismo_ean' => 'Mismo EAN (identidad confirmada)', 'candidato' => 'Candidato (sin código que lo confirme)', 'ambigua' => 'Ambigua (puede ser más de una presentación)'];
 const TIPOS_PRECIO = ['normal' => 'Normal', 'promocional' => 'Promocional'];
@@ -104,11 +106,22 @@ function oferta(int $id): ?array {
     $o['para'] = $p->fetchAll(PDO::FETCH_COLUMN);
     return $o;
 }
+function es_leche(array $p): bool { return ($p['categoria'] ?? 'leche') === 'leche'; }
+function medida_producto(array $p): string {
+    $c = (int)$p['contenido']; $u = $p['unidad'] ?? 'ml';
+    if ($u === 'un') return $c . ' un';
+    if ($c >= 1000) return str_replace('.', ',', (string)($c / 1000)) . ($u === 'g' ? ' kg' : ' L');
+    return $c . ' ' . $u;
+}
 function nombre_producto(array $p): string {
-    $n = 'Leche ' . $p['grasa'];
-    if ($p['linea'] !== 'natural') $n .= ' ' . ($p['linea'] === 'zerolacto' ? 'Zerolacto' : ($p['linea'] === 'cremosa' ? 'Cremosa' : $p['linea']));
+    if (es_leche($p)) {
+        $n = 'Leche ' . $p['grasa'];
+        if ($p['linea'] !== 'natural') $n .= ' ' . ($p['linea'] === 'zerolacto' ? 'Zerolacto' : ($p['linea'] === 'cremosa' ? 'Cremosa' : $p['linea']));
+    } else {
+        $n = mb_strtoupper(mb_substr($p['categoria'], 0, 1)) . mb_substr($p['categoria'], 1) . ($p['variedad'] ? ' ' . $p['variedad'] : '');
+    }
     if (!empty($p['sabor'])) $n .= ' ' . $p['sabor'];
-    $v = $p['ml'] >= 1000 ? ($p['ml'] / 1000) . ' L' : $p['ml'] . ' ml';
+    $v = medida_producto($p);
     return $p['marca'] . ' · ' . $n . ' · ' . ((int)$p['unidades'] > 1 ? $p['unidades'] . ' × ' . $v : $v) . ($p['envase'] ? ' · ' . $p['envase'] : '');
 }
 
@@ -122,8 +135,10 @@ function datos_publicos(): array {
     $catalogo = [];
     foreach ($pdo->query('SELECT * FROM productos WHERE activo = 1 ORDER BY id') as $p) {
         $catalogo[] = [
-            'id' => $p['id'], 'marca' => $p['marca'], 'grasa' => $p['grasa'], 'lactosa' => (bool)$p['lactosa'], 'linea' => $p['linea'],
-            'sabor' => $p['sabor'] ?: null, 'ml' => (int)$p['ml'], 'unidades' => (int)$p['unidades'],
+            'id' => $p['id'], 'categoria' => $p['categoria'], 'marca' => $p['marca'], 'variedad' => $p['variedad'] ?: null,
+            'grasa' => $p['grasa'] ?: null, 'lactosa' => $p['lactosa'] === null ? null : (bool)$p['lactosa'], 'linea' => $p['linea'] ?: null,
+            'sabor' => $p['sabor'] ?: null, 'unidades' => (int)$p['unidades'],
+            'ml' => $p['unidad'] === 'ml' ? (int)$p['contenido'] : null, 'g' => $p['unidad'] === 'g' ? (int)$p['contenido'] : null, 'cuenta' => $p['unidad'] === 'un' ? (int)$p['contenido'] : null,
             'envase' => $p['envase'] ?: null, 'envaseCandidato' => $p['envase_candidato'] ?: null,
             'ean' => $p['ean'] ?: null, 'estadoEan' => $p['estado_ean'] ?: null, 'packTienda' => (bool)$p['pack_tienda'],
             'fuentes' => $fuentes[$p['id']] ?? [],
