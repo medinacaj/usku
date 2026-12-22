@@ -15,6 +15,8 @@ if (isset($_GET['plantilla'])) {
 $confirmadas = $pdo->query("SELECT o.id, o.tienda, o.url, o.ean, op.producto_id FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id
     JOIN productos p ON p.id = op.producto_id WHERE o.identidad = 'mismo_ean' ORDER BY o.tienda")->fetchAll();
 $porOferta = array_column($confirmadas, null, 'id');
+$porClave = [];
+foreach ($confirmadas as $x) $porClave[$x['ean'] . '|' . mb_strtolower(trim($x['tienda']))] = $x;
 
 /* Valida una fila de precio. Devuelve [datos, error] */
 function validar_precio(array $r, array $oferta): array {
@@ -73,8 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $c = str_getcsv($l, $sep); $r = [];
                     foreach ($cab as $k => $h) $r[$h] = $c[$k] ?? '';
                     $ean = preg_replace('/\D/', '', $r['ean']);
-                    $o = null;
-                    foreach ($confirmadas as $x) if ($x['ean'] === $ean && mb_strtolower(trim($x['tienda'])) === mb_strtolower(trim($r['tienda']))) { $o = $x; break; }
+                    $o = $porClave[$ean . '|' . mb_strtolower(trim($r['tienda']))] ?? null;
                     if (!$o) { $reporte['filas'][] = [$i + 2, $r['tienda'] . ' · ' . $ean, 'No hay una ficha de esa tienda con ese EAN confirmado. Agrégala primero en Tiendas.']; continue; }
                     list($d, $err) = validar_precio($r, $o);
                     if ($err) { $reporte['filas'][] = [$i + 2, $r['tienda'] . ' · ' . $ean, $err]; continue; }

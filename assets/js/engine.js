@@ -123,13 +123,38 @@
     }));
   }
 
-  function porId(id) { return D().catalogo.find(p => p.id === id) || null; }
-  function porEan(ean) { return D().catalogo.find(p => p.ean === ean) || null; }
-  function ofertasDe(id) { return D().observaciones.filter(o => o.para.includes(id)); }
+  // Fichas traídas del servidor durante la visita. No participan en la identificación por nombre.
+  const extra = { productos: new Map(), observaciones: new Map() };
+  function agregar(datos) {
+    (datos.productos || []).forEach(p => extra.productos.set(p.id, p));
+    (datos.observaciones || []).forEach(o => extra.observaciones.set(o.id, o));
+  }
+  const sinCero = e => String(e || '').replace(/^0(?=\d{12}$)/, '');
+  function porId(id) { return D().catalogo.find(p => p.id === id) || extra.productos.get(id) || null; }
+  function porEan(ean) {
+    const es = p => p.ean && sinCero(p.ean) === sinCero(ean);
+    return D().catalogo.find(es) || Array.from(extra.productos.values()).find(es) || null;
+  }
+  function ofertasDe(id) {
+    const local = D().observaciones, ids = new Set(local.map(o => o.id));
+    return local.concat(Array.from(extra.observaciones.values()).filter(o => !ids.has(o.id))).filter(o => o.para.includes(id));
+  }
 
-  const esLeche = p => !p.categoria || norm(p.categoria) === 'leche';
+  // ¿La consulta usa solo palabras que el motor de leches entiende? Si no, busca el servidor en todo el catálogo.
+  const CONOCIDAS = new Set('leche leches entera semi semidescremada semidescremado descremada descremado descrem sin s lactosa lact deslactosada natural blanca zerolacto cremosa vainilla caja cajita pack familiar litro litros l lt lts ml cc x de del la el con una un unidad unidades'.split(' '));
+  function esDelPiloto(texto) {
+    const t = norm(texto).replace(/[^a-z0-9ñ ]+/g, ' ');
+    if (!/\b(leches?|entera|semi|semidescremad[ao]|descremad[ao]|zerolacto)\b/.test(t)) return false;
+    const propias = new Set(CONOCIDAS);
+    D().catalogo.filter(esLeche).forEach(p => [p.marca, p.envase, p.envaseCandidato].forEach(x => norm(x).split(' ').forEach(w => propias.add(w))));
+    return t.split(' ').filter(Boolean).every(w => /^\d+(ml|cc|l|lt)?$/.test(w) || propias.has(w));
+  }
+
+  // Leche con ficha estructurada. La que viene de una base abierta solo trae nombre.
+  const esLeche = p => (!p.categoria || norm(p.categoria) === 'leche') && !(p.nombre && !p.grasa);
   const cap = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
   function nombre(p) {
+    if (p.nombre) return p.nombre;
     if (!esLeche(p)) return [cap(p.categoria), p.variedad, p.sabor].filter(Boolean).join(' ');
     const partes = ['Leche', p.grasa];
     if (p.linea === 'sin lactosa') partes.push('sin lactosa');
@@ -141,6 +166,7 @@
   function medida(p) {
     const fmt = (n, chico, grande) => n >= 1000 ? (n / 1000).toLocaleString('es-CL') + ' ' + grande : n + ' ' + chico;
     const v = p.ml ? fmt(p.ml, 'ml', 'L') : p.g ? fmt(p.g, 'g', 'kg') : p.cuenta ? p.cuenta + ' un' : '';
+    if (!v) return 'Contenido no informado';
     return p.unidades > 1 ? p.unidades + ' × ' + v : v;
   }
   function envaseTexto(p) {
@@ -194,10 +220,10 @@
     if (p) return { tipo: 'ficha', producto: p, via: 'ean' };
     const fuera = D().fueraDeRecuento.find(f => f.ean === code);
     if (fuera) return { tipo: 'no_confirmado', codigo: code, motivo: 'El código corresponde a ' + fuera.descripcion + ', una presentación conocida que todavía no forma parte del piloto.', enlace: fuera.url };
-    return { tipo: 'no_confirmado', codigo: code, motivo: 'El código es válido, pero no está en el catálogo del piloto (20 presentaciones de leche en Chile).' };
+    return { tipo: 'no_confirmado', codigo: code, motivo: 'El código es válido, pero todavía no está en el catálogo.', fuera: true };
   }
 
-  const clave = p => [p.categoria || 'leche', p.marca, p.grasa, p.lactosa, p.linea, p.sabor || '', p.variedad || '', p.ml, p.g, p.cuenta, p.unidades].join('|');
+  const clave = p => [p.categoria || 'leche', p.marca, p.grasa, p.lactosa, p.linea, p.sabor || '', p.variedad || '', p.nombre || '', p.ml, p.g, p.cuenta, p.unidades].join('|');
   function porNombre(texto) {
     const q = parseConsulta(texto);
     // Un número de unidades puede ser el contenido (pañales de 48 unidades) y no un pack
@@ -222,7 +248,7 @@
     // Si no menciona pack, preferir unidades sueltas
     if (!q.attrs.unidades) { const u = cands.filter(p => p.unidades === 1); if (u.length) cands = u; }
     // Si no menciona lactosa ni línea, preferir la línea natural cuando hay ambas (y avisar)
-    if (!cands.length) return { tipo: 'sin_resultados', consulta: q, mensaje: 'No encontramos esa presentación en el catálogo del piloto. Prueba con la marca, la variedad y el volumen, o con el código de barras.' };
+    if (!cands.length) return { tipo: 'sin_resultados', consulta: q, mensaje: 'No encontramos esa presentación en el catálogo. Prueba con la marca, la variedad y el volumen, o con el código de barras.' };
     if (cands.length === 1) return { tipo: 'ficha', producto: cands[0], via: 'nombre', consulta: q };
     // ¿Difieren solo por envase?
     const claves = new Set(cands.map(clave));
@@ -281,7 +307,12 @@
     if (ean) {
       if (!eanValido(ean)) return Object.assign(base, { estado: 'review', etiqueta: 'Código inválido', accion: 'Confirmar código', detalle: 'El EAN no supera el dígito de control. No se corrige automáticamente.' });
       const p = porEan(ean);
-      if (!p) return Object.assign(base, { estado: 'review', etiqueta: 'Fuera del piloto', accion: 'Pedir evidencia', detalle: 'EAN válido sin ficha en el catálogo del piloto.' });
+      if (!p) return Object.assign(base, { estado: 'review', etiqueta: 'Fuera del catálogo', accion: 'Pedir evidencia', detalle: 'EAN válido sin ficha en el catálogo.' });
+      if (p.estadoEan === 'sin_verificar') {
+        // La base abierta no trae atributos revisados: solo se contrasta el contenido declarado
+        const otro = ['ml', 'g'].some(k => declarado[k] != null && p[k] != null && declarado[k] !== p[k]);
+        return Object.assign(base, { estado: 'review', etiqueta: otro ? 'Contradicción' : 'Sin verificar', accion: 'Ver ficha', producto: p, detalle: (otro ? 'El contenido del título no coincide con la ficha: ' : 'El código figura en una carga sin verificar como: ') + p.marca + ' · ' + nombre(p) + ' · ' + medida(p) + '.' });
+      }
       const cmp = comparar(Object.assign({}, declarado, { ean }), registroDe(p));
       const difs = DISCRIMINANTES.filter(k => declarado[k] != null && p[k] != null && declarado[k] !== p[k]);
       if (difs.includes('envase')) return Object.assign(base, { estado: 'other', etiqueta: 'El EAN indica ' + p.envase, accion: 'Ver ficha ' + p.envase, producto: p, detalle: 'Se declaró ' + envaseDecl + ', pero el código corresponde a la caja ' + p.envase + '.' });
@@ -292,7 +323,7 @@
     const r = porNombre(titulo + ' ' + envaseDecl);
     if (r.tipo === 'eleccion') return Object.assign(base, { estado: 'review', etiqueta: 'Requiere revisión', accion: 'Distinguir envases', opciones: r.opciones, detalle: 'Falta el código. ' + r.opciones.map(o => o.envase || o.id).join(' y ') + ' tienen EAN distintos.' });
     if (r.tipo === 'ficha') return Object.assign(base, { estado: 'review', etiqueta: 'Falta el código', accion: 'Pedir EAN', producto: r.producto, detalle: 'El título apunta a ' + r.producto.id + ', pero sin código el nombre no basta.' });
-    return Object.assign(base, { estado: 'review', etiqueta: 'Sin identificar', accion: 'Completar datos', detalle: 'No se pudo asociar a una presentación del piloto.' });
+    return Object.assign(base, { estado: 'review', etiqueta: 'Sin identificar', accion: 'Completar datos', detalle: 'No se pudo asociar a una presentación del catálogo.' });
   }
 
   /* ---------- API sin conexión ---------- */
@@ -306,7 +337,7 @@
     const ficha = p => ({
       id_piloto: p.id, ean: p.ean, estado_ean: p.estadoEan, marca: p.marca, nombre: nombre(p), variedad: p.variedad || null,
       categoria: p.categoria || 'leche', envase: p.envase, volumen_ml: p.ml || null, peso_g: p.g || null, cantidad_un: p.cuenta || null, unidades: p.unidades,
-      estado: p.estadoEan === 'documentado' ? 'coincidencia_exacta' : (p.ean ? 'ean_candidato' : 'sin_ean'),
+      estado: p.estadoEan === 'documentado' ? 'coincidencia_exacta' : (p.estadoEan === 'sin_verificar' ? 'ean_sin_verificar' : p.ean ? 'ean_candidato' : 'sin_ean'),
       precio_clp: null, stock: null,
       tiendas_mismo_ean: ofertasDe(p.id).filter(o => o.identidad === 'mismo_ean').map(o => o.tienda),
       fuentes: p.fuentes.map(f => f.url), ficha: '/producto/' + p.id
@@ -317,5 +348,5 @@
     return { status: 404, body: { estado: 'sin_resultados' } };
   }
 
-  root.USKU = { clave, esLeche, norm, eanValido, parseConsulta, atributosDe, identificar, porCodigo, porNombre, comparar, registroDe, porId, porEan, ofertasDe, nombre, medida, envaseTexto, parseCSV, revisarFila, apiProductos };
+  root.USKU = { agregar, esDelPiloto, clave, esLeche, norm, eanValido, parseConsulta, atributosDe, identificar, porCodigo, porNombre, comparar, registroDe, porId, porEan, ofertasDe, nombre, medida, envaseTexto, parseCSV, revisarFila, apiProductos };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

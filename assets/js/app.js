@@ -49,10 +49,92 @@
     </svg>`;
   }
 
+  // EAN-13 dibujado según el estándar: se puede escanear desde la pantalla
+  function barras(ean) {
+    const e = String(ean || '').padStart(13, '0');
+    if (!/^\d{13}$/.test(e)) return '';
+    const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
+    const inv = s => s.replace(/./g, c => c === '0' ? '1' : '0'), R = L.map(inv), G = R.map(s => s.split('').reverse().join(''));
+    const par = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'][e[0]];
+    const bits = '101' + e.slice(1, 7).split('').map((d, i) => (par[i] === 'L' ? L : G)[d]).join('') + '01010' + e.slice(7).split('').map(d => R[d]).join('') + '101';
+    return bits.split('').map((b, i) => b === '1' ? `<rect x="${i}" width="1.02" height="44"/>` : '').join('');
+  }
+  function etiqueta(p) {
+    const partir = (t, n) => { const l = ['']; String(t).split(' ').forEach(w => { if ((l[l.length - 1] + ' ' + w).trim().length > n) l.push(w); else l[l.length - 1] = (l[l.length - 1] + ' ' + w).trim(); }); return l.filter(Boolean); };
+    let ls = partir(U.nombre(p), 19); if (ls.length > 5) { ls = ls.slice(0, 5); ls[4] = ls[4].slice(0, 17) + '…'; }
+    const corta = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
+    return `<svg viewBox="0 0 240 340" role="img" aria-label="Etiqueta de referencia: ${esc(p.marca)} ${esc(U.nombre(p))}">
+      <rect x="20" y="10" width="200" height="320" rx="14" fill="#FBFAF6" stroke="#D8D6CD"/>
+      <text x="36" y="42" font-family="DM Mono, monospace" font-size="9" letter-spacing="1" fill="#62615C">${esc(corta(String(p.rubro || p.categoria || '').toUpperCase(), 28))}</text>
+      <text x="36" y="72" font-family="Bodoni Moda, Georgia, serif" font-style="italic" font-size="${String(p.marca).length > 12 ? 19 : 26}" fill="#BF3814">${esc(corta(String(p.marca), 20))}</text>
+      ${ls.map((l, i) => `<text x="36" y="${100 + i * 21}" font-family="Manrope, sans-serif" font-weight="700" font-size="16" fill="#1C1C1B">${esc(corta(l, 20))}</text>`).join('')}
+      <text x="36" y="222" font-family="DM Sans, sans-serif" font-size="14" fill="#62615C">${esc(U.medida(p))}</text>
+      ${p.ean && p.ean.length !== 8 ? `<rect x="36" y="238" width="168" height="78" fill="#fff"/><g transform="translate(48 246) scale(1.52 1.1)" fill="#1C1C1B" shape-rendering="crispEdges">${barras(p.ean)}</g>` : ''}
+      <text x="120" y="311" text-anchor="middle" font-family="DM Mono, monospace" font-size="11" letter-spacing="1" fill="#1C1C1B">${esc(p.ean || 'Sin código')}</text>
+    </svg>`;
+  }
+  const dibujo = p => U.esLeche(p) ? carton(p) : etiqueta(p);
+
+  /* ---------- Catálogo completo en el servidor ---------- */
+  const API_CAT = API ? API.replace(/productos\.php$/, 'catalogo.php') : null;
+  const num = n => Number(n).toLocaleString('es-CL');
+  async function pedir(params) {
+    if (!API_CAT) throw new Error('sin servidor');
+    const r = await fetch(API_CAT + '?' + new URLSearchParams(params), { headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    U.agregar(d);
+    return d;
+  }
+  const SIN_RED = 'No pudimos consultar el catálogo. Revisa tu conexión e inténtalo de nuevo.';
+  // Trae las fichas que falten. Devuelve false si la persona ya cambió de página.
+  let turno = 0;
+  async function asegurar(ids) {
+    const faltan = ids.filter(id => !U.porId(id));
+    if (!faltan.length) return true;
+    const yo = turno;
+    main.innerHTML = '<p class="muted" role="status">Buscando la ficha…</p>';
+    try { await pedir({ ids: faltan.join(',') }); }
+    catch (e) { if (yo === turno) main.innerHTML = `<p class="u-state" data-error role="alert">${SIN_RED}</p>`; return false; }
+    return yo === turno;
+  }
+  const VERIF = { documentado: ['exact', 'Código documentado'], candidato: ['review', 'Por confirmar'], sin_verificar: ['', 'Sin verificar'] };
+  function tarjeta(p) {
+    const v = VERIF[p.estadoEan] || ['', 'Sin código'];
+    return `<a class="u-card opt" href="#/producto/${encodeURIComponent(p.id)}"><span><b>${esc(p.marca)} · ${esc(U.nombre(p))}</b><br><span class="muted small">${esc(U.medida(p))}${p.envase ? ' · ' + esc(U.envaseTexto(p)) : ''}</span></span><span class="opt-id"><code class="u-code">${esc(p.ean || p.id)}</code>${chip(v[0], v[1])}</span></a>`;
+  }
+  const irCatalogo = f => '#/catalogo?' + new URLSearchParams(Object.entries(f).filter(([, v]) => v && v !== 1));
+
+  async function vistaCatalogo(params) {
+    const f = { q: params.get('q') || '', rubro: params.get('rubro') || '', categoria: params.get('categoria') || '', pagina: Math.max(1, parseInt(params.get('pagina'), 10) || 1) };
+    const res = DATA.resumen || { total: 0, rubros: [] };
+    main.innerHTML = `
+      ${crumb(['Catálogo', num(res.total) + ' productos'])}
+      <h1 class="page-title">${f.q ? 'Resultados para <em>' + esc(f.q) + '</em>' : f.rubro ? `<em>${esc(f.rubro)}</em>` : 'Todo el <em>catálogo.</em>'}</h1>
+      <form class="u-search" role="search" aria-label="Buscar en el catálogo">${LUPA}<input type="search" id="cq" autocomplete="off" aria-label="Nombre, marca o código" placeholder="Nombre, marca o código" value="${esc(f.q)}"><button class="u-btn" type="submit">Buscar ${ARROW}</button></form>
+      <label class="rubro-sel">Rubro <select id="crub"><option value="">Todos</option>${res.rubros.map(r => `<option value="${esc(r.rubro)}"${r.rubro === f.rubro ? ' selected' : ''}>${esc(r.rubro)} (${num(r.total)})</option>`).join('')}</select></label>
+      <div id="cats" class="chips"></div>
+      <p class="muted" id="cstate" role="status" aria-live="polite">Buscando…</p>
+      <div class="results" id="clist"></div>
+      <nav class="btns" id="cpag" aria-label="Páginas"></nav>`;
+    $('form', main).onsubmit = e => { e.preventDefault(); const q = $('#cq').value.trim(); if (/^[\d\s-]{8,18}$/.test(q)) { guardarConsulta(q); location.hash = '#/?q=' + encodeURIComponent(q); } else location.hash = irCatalogo({ q, rubro: f.rubro }); };
+    $('#crub').onchange = e => { location.hash = irCatalogo({ q: f.q, rubro: e.target.value }); };
+    const yo = turno;
+    let d;
+    try { d = await pedir(f); } catch (e) { if (yo === turno) $('#cstate').textContent = SIN_RED; return; }
+    if (yo !== turno) return;
+    $('#cstate').textContent = d.total ? num(d.total) + (d.total === 1 ? ' producto' : ' productos') + (d.paginas > 1 ? ' · página ' + d.pagina + ' de ' + d.paginas : '') : 'No encontramos productos con esas palabras. Prueba con menos palabras o con el código de barras.';
+    $('#clist').innerHTML = d.productos.map(tarjeta).join('');
+    if (d.categorias.length > 1) $('#cats').innerHTML = d.categorias.map(c => `<a class="u-chip" href="${esc(irCatalogo({ rubro: f.rubro, categoria: f.categoria === c.categoria ? '' : c.categoria }))}"${f.categoria === c.categoria ? ' aria-current="true"' : ''}>${esc(c.categoria)} ${num(c.total)}</a>`).join('');
+    const pag = (n, t) => `<a class="u-btn u-btn--line" href="${esc(irCatalogo(Object.assign({}, f, { pagina: n })))}">${t}</a>`;
+    $('#cpag').innerHTML = (d.pagina > 1 ? pag(d.pagina - 1, '← Anterior') : '') + (d.pagina < d.paginas ? pag(d.pagina + 1, 'Siguiente →') : '');
+  }
+
   /* ---------- Componentes ---------- */
   function crumb(items) { return `<div class="crumb">${items.map((t, i) => i === 0 ? `<span class="u-label">${esc(t)}</span>` : `<span>${esc(t)}</span>`).join('')}</div>`; }
   function chip(estado, texto) { return `<span class="u-chip"${estado ? ` data-status="${estado}"` : ''}>${esc(texto)}</span>`; }
   function titulo(p) {
+    if (p.nombre) return `${esc(p.nombre)} <small>/ ${esc(U.medida(p))}</small>`;
     if (!U.esLeche(p)) return `${esc(p.categoria.charAt(0).toUpperCase() + p.categoria.slice(1))} <em>${esc(p.variedad || p.marca)}</em> <small>/ ${esc(U.medida(p))}</small>`;
     const base = 'Leche ' + p.grasa;
     const em = p.linea === 'natural' ? (p.sabor || 'natural') : p.linea === 'zerolacto' ? 'Zerolacto' : p.linea === 'cremosa' ? 'Cremosa' : 'sin lactosa';
@@ -67,7 +149,7 @@
     main.innerHTML = `
     <div class="home">
       <div class="left">
-        ${crumb(['Piloto Chile', 'Catálogo en revisión'])}
+        ${crumb(['Piloto Chile', DATA.resumen ? num(DATA.resumen.total) + ' productos' : 'Catálogo en revisión'])}
         <h1 class="u-title">¿Es el mismo <em>producto?</em></h1>
         <p class="lead">Escribe el nombre o el código de barras de un producto. USKU te dice cuál es exactamente, en qué tiendas es el mismo y cuáles solo se parecen.</p>
         <ol class="steps"><li><b>Busca</b> por nombre, enlace o código</li><li><b>Confirma</b> tu presentación</li><li><b>Compara</b> tiendas con el mismo código</li></ol>
@@ -81,6 +163,7 @@
         <div class="try"><span>Prueba con</span><button class="link" type="button" id="try">${esc(EJEMPLO)} ${EXT}</button></div>
         <p class="free">Gratis y sin registro</p>
         <div class="results" id="results"></div>
+        ${DATA.resumen && DATA.resumen.rubros.length > 1 ? `<div class="chips" aria-label="Rubros">${DATA.resumen.rubros.filter(r => r.rubro !== 'Por clasificar').map(r => `<a class="u-chip" href="${esc(irCatalogo({ rubro: r.rubro }))}">${esc(r.rubro)}</a>`).join('')}</div>` : ''}
       </div>
       <aside class="u-panel" id="panel" aria-live="polite"></aside>
     </div>`;
@@ -88,7 +171,7 @@
     const form = $('form', main), q = $('#q'), fb = $('#feedback');
     const msg = (t, bad) => { fb.textContent = t; fb.toggleAttribute('data-error', !!bad); q.setAttribute('aria-invalid', String(!!bad)); };
     form.onsubmit = e => { e.preventDefault(); buscar(q.value, msg); };
-    q.oninput = () => { msg(''); $('#results').innerHTML = ''; };
+    q.oninput = () => { busqueda++; msg(''); $('#results').innerHTML = ''; };
     $('#scan').onclick = () => abrirEscaner(q, msg);
     $('#try').onclick = () => { q.value = EJEMPLO; buscar(EJEMPLO, msg); };
     if (params.get('escanear')) { history.replaceState(null, '', '#/'); $('#scan').click(); }
@@ -131,13 +214,39 @@
     $('#cerrar').focus();
   }
 
-  function buscar(texto, msg) {
-    const r = U.identificar(texto);
+  // Qué responde: el motor local si la consulta es de las fichas revisadas; si no, el servidor en todo el catálogo
+  async function resolver(texto) {
+    const raw = texto.trim(), r = U.identificar(raw);
+    if (!raw || !API_CAT) return r;
+    if (r.tipo === 'no_confirmado') {
+      if (!r.fuera) return r;
+      const d = await pedir({ eans: r.codigo });
+      return d.productos.length ? { tipo: 'ficha', producto: d.productos[0] } : r;
+    }
+    if (r.via === 'ean' || r.via === 'codigo_usku' || r.via === 'enlace' || r.via === 'enlace_fuente') return r;
+    let q = raw;
+    if (/^https?:\/\//i.test(raw)) { try { q = decodeURIComponent(new URL(raw).pathname).split('/').filter(Boolean).pop() || ''; } catch (e) { q = ''; } q = q.replace(/\.\w+$/, '').replace(/[-_]+/g, ' ').trim(); if (!q) return r; }
+    if (U.esDelPiloto(q) && r.tipo !== 'sin_resultados') return r;
+    const d = await pedir({ q });
+    if (d.total === 1) return { tipo: 'ficha', producto: d.productos[0] };
+    if (d.total) return { tipo: 'lista', q };
+    // Frases largas («Colun entera de litro, no la sin lactosa»): el motor local entiende exclusiones
+    if (r.consulta && Object.keys(r.consulta.attrs).length >= 2) return r;
+    return { tipo: 'sin_resultados', mensaje: 'No encontramos ese producto. Prueba con menos palabras, con la marca o con el código de barras.' };
+  }
+  let busqueda = 0;
+  async function buscar(texto, msg) {
+    const yo = ++busqueda, pagina = turno;
+    $('#results').innerHTML = '';
+    if (texto.trim()) msg('Buscando…');
+    let r;
+    try { r = await resolver(texto); } catch (e) { if (yo === busqueda && pagina === turno) msg(SIN_RED, true); return; }
+    if (yo !== busqueda || pagina !== turno) return; // hubo otra búsqueda o cambió de página
     const res = $('#results');
-    res.innerHTML = '';
     if (r.tipo === 'vacio') { msg(r.mensaje, true); $('#q').focus(); return; }
     guardarConsulta(texto.trim());
-    if (r.tipo === 'ficha') { location.hash = '#/producto/' + r.producto.id; return; }
+    if (r.tipo === 'ficha') { location.hash = '#/producto/' + encodeURIComponent(r.producto.id); return; }
+    if (r.tipo === 'lista') { location.hash = irCatalogo({ q: r.q }); return; }
     if (r.tipo === 'eleccion') { location.hash = '#/eleccion/' + r.opciones.map(o => o.id).join(','); return; }
     if (r.tipo === 'no_confirmado') {
       msg('No confirmado. ' + r.motivo, true);
@@ -148,12 +257,14 @@
       const nombres = { categoria: 'el tipo de producto', marca: 'la marca', grasa: 'la variedad (entera, semidescremada o descremada)', lactosa: 'si es sin lactosa', variedad: 'la variedad', ml: 'el volumen', g: 'el peso', cuenta: 'la cantidad de unidades' };
       msg('Hay ' + r.opciones.length + ' presentaciones posibles. Falta ' + r.faltan.map(f => nombres[f]).join(', ') + '.');
       res.innerHTML = r.opciones.map(o => `<a class="u-card opt" href="#/producto/${o.id}"><span><b>${esc(o.marca)} · ${esc(U.nombre(o).replace(/^Leche /, ''))}</b><br><span class="muted small">${esc(U.medida(o))} · ${esc(U.envaseTexto(o))}</span></span><code class="u-code">${esc(o.id)}</code></a>`).join('');
+      if (API_CAT) res.innerHTML += `<a class="link link--action" href="${esc(irCatalogo({ q: texto.trim() }))}">Buscar también en todo el catálogo ${ARROW}</a>`;
       return;
     }
     msg(r.mensaje, true);
   }
 
-  function vistaEleccion(ids) {
+  async function vistaEleccion(ids) {
+    if (!await asegurar(ids)) return;
     const orden = { Edge: 0, Mid: 1 };
     const ops = ids.map(U.porId).filter(Boolean).sort((a, b) => (orden[a.envase] ?? 9) - (orden[b.envase] ?? 9));
     if (!ops.length) return vista404();
@@ -164,7 +275,7 @@
       <div class="choices">
         ${ops.map((o, i) => `
         <article class="u-card choice">
-          <div class="art art--${(o.envase || 'none').toLowerCase()}">${carton(o)}</div>
+          <div class="art art--${(o.envase || 'none').toLowerCase()}">${dibujo(o)}</div>
           <div>
             <div class="u-label">0${i + 1} / Envase</div>
             <h2>${esc(o.envase ? U.envaseTexto(o) : o.id)}</h2>
@@ -180,7 +291,8 @@
       <p class="muted small">Los envases son ilustrativos. Confirma la presentación con el código impreso en tu caja.</p>`;
   }
 
-  function vistaProducto(id) {
+  async function vistaProducto(id) {
+    if (!await asegurar([id])) return;
     const p = U.porId(id);
     if (!p) return vista404();
     const ofs = U.ofertasDe(p.id);
@@ -191,7 +303,7 @@
     else if (ofs.length) bloque = ['Ofertas por confirmar', 'Hay ' + ofs.length + ' ficha' + (ofs.length > 1 ? 's' : '') + ' de tienda candidata' + (ofs.length > 1 ? 's' : '') + ', sin código de barras que confirme la presentación.'];
     else bloque = ['Sin ofertas confirmadas', 'El piloto aún no vincula una tienda a esta presentación.' + (herm.length ? ` La caja ${herm.map(h => h.envase).join(', ')} tiene un EAN distinto.` : '')];
     const eanRow = p.ean
-      ? `<code class="u-code">${esc(p.ean)}</code>${p.estadoEan === 'candidato' ? chip('review', 'Candidato') : ''}`
+      ? `<code class="u-code">${esc(p.ean)}</code>${p.estadoEan === 'candidato' ? chip('review', 'Candidato') : p.estadoEan === 'sin_verificar' ? chip('', 'Sin verificar') : ''}`
       : chip('', 'No corroborado');
     const fuentes = p.fuentes.map(f => `<a class="link" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.nombre)} ${EXT}</a>`).join('');
     const primario = mismo.length || ofs.length
@@ -201,8 +313,8 @@
     main.innerHTML = `
       <div class="ficha">
         <figure>
-          <div class="art art--${(p.envase || p.envaseCandidato || 'none').toLowerCase()}">${carton(p)}</div>
-          <figcaption class="u-label" style="display:block">Ilustración de referencia</figcaption>
+          <div class="art art--${(p.envase || p.envaseCandidato || 'none').toLowerCase()}">${dibujo(p)}</div>
+          <figcaption class="u-label" style="display:block">${U.esLeche(p) ? 'Ilustración' : 'Etiqueta'} de referencia</figcaption>
         </figure>
         <div>
           ${crumb([p.marca, p.envase ? U.envaseTexto(p) : U.medida(p)])}
@@ -210,15 +322,25 @@
           <div class="facts">
             <div class="u-row"><span>Identificador del piloto</span><code class="u-code">${esc(p.id)}</code></div>
             <div class="u-row"><span>Código de barras</span><span class="right">${eanRow}</span></div>
+            ${p.rubro && !U.esLeche(p) ? `<div class="u-row"><span>Rubro</span><span class="right"><a class="link" href="${esc(irCatalogo({ rubro: p.rubro }))}">${esc(p.rubro)}</a></span></div>` : ''}
             <div class="u-row"><span>Envase</span><span class="right">${esc(U.envaseTexto(p))}</span></div>
             <div class="u-row"><span>Fuente</span><span class="right">${fuentes}</span></div>
           </div>
           ${p.estadoEan === 'candidato' ? `<p class="u-state" style="margin:-18px 0 24px">El código proviene del texto indexado de la ficha del fabricante. Falta comprobarlo con la etiqueta antes de aprobarlo.</p>` : ''}
+          ${p.estadoEan === 'sin_verificar' ? `<p class="u-state" style="margin:-18px 0 24px">Datos de una carga sin verificar. Pueden tener errores: compáralos con la etiqueta antes de usarlos.</p>` : ''}
           ${p.packTienda ? `<p class="u-state" style="margin:-18px 0 24px">Pack armado por la tienda. No se supone que el código de la unidad sea el del pack.</p>` : ''}
           <div class="status-block"><h2>${esc(bloque[0])}</h2><p>${esc(bloque[1])}</p></div>
           <div class="btns">${primario}<a class="u-btn u-btn--line" href="${cambiar}">Cambiar presentación ${ARROW}</a></div>
         </div>
-      </div>`;
+      </div>
+      <section id="parecidos"></section>`;
+    if (!API_CAT) return;
+    const yo = turno;
+    try {
+      const d = await pedir({ parecidos: p.id });
+      if (yo !== turno || !d.productos.length) return;
+      $('#parecidos').innerHTML = `<h2>Parecidos, con otro código</h2><p class="muted">Son de la misma marca y categoría, pero no son el mismo producto.</p><div class="results">${d.productos.map(tarjeta).join('')}</div>`;
+    } catch (e) { /* la ficha ya está completa sin esta sección */ }
   }
 
   function precioCelda(o, p) {
@@ -241,7 +363,8 @@
       </tr>`).join('')}</tbody></table>`;
   }
 
-  function vistaTiendas(ids) {
+  async function vistaTiendas(ids) {
+    if (!await asegurar(ids)) return;
     const ps = ids.map(U.porId).filter(Boolean);
     if (!ps.length) return vista404();
     const p = ps[0];
@@ -272,7 +395,7 @@
         <div>
           <label for="csv">Lote CSV (codigo_local, titulo, envase_declarado, ean)</label>
           <textarea id="csv" spellcheck="false" aria-describedby="csv-help">${esc(state.lote || LOTE_EJEMPLO)}</textarea>
-          <p id="csv-help" class="muted small" style="margin-top:8px">El archivo se procesa en este navegador. No se envía a ningún servidor. No incluyas datos de compradores.</p>
+          <p id="csv-help" class="muted small" style="margin-top:8px">El archivo se procesa en este navegador. Solo los códigos de barras se consultan al catálogo de USKU. No incluyas datos de compradores.</p>
         </div>
         <div class="stack">
           <div class="file"><label class="u-btn u-btn--line" for="archivo" style="margin:0">Cargar archivo</label><input class="visually-hidden" type="file" id="archivo" accept=".csv,text/csv"></div>
@@ -290,13 +413,23 @@
     revisarLote(ta.value, true);
   }
 
-  function revisarLote(texto, silencioso) {
+  async function revisarLote(texto, silencioso) {
     state.lote = texto;
     const st = $('#lote-state'), out = $('#lote-res');
     const { filas, cabecera } = U.parseCSV(texto);
     if (!filas.length) { st.textContent = 'El lote está vacío o le falta la fila de encabezados.'; st.setAttribute('data-error', ''); out.innerHTML = ''; return; }
     if (!cabecera.some(h => /titulo|nombre/.test(h)) && !cabecera.some(h => /ean|gtin/.test(h))) { st.textContent = 'Faltan las columnas titulo o ean.'; st.setAttribute('data-error', ''); return; }
     st.removeAttribute('data-error');
+    // Los códigos que no están entre las fichas revisadas se consultan al servidor, sin enviar títulos ni códigos locales
+    const eans = Array.from(new Set(filas.map(f => (f.ean || f.gtin || '').replace(/\D/g, '')).filter(e => U.eanValido(e) && !U.porEan(e))));
+    const pagina = turno;
+    if (eans.length && API_CAT) {
+      st.textContent = 'Consultando ' + num(eans.length) + ' códigos…';
+      try { for (let i = 0; i < eans.length; i += 100) await pedir({ eans: eans.slice(i, i + 100).join(',') }); }
+      catch (e) { st.textContent = SIN_RED; st.setAttribute('data-error', ''); return; }
+      if (pagina !== turno || state.lote !== texto) return;
+      st.textContent = '';
+    }
     const res = filas.map(U.revisarFila);
     const n = k => res.filter(r => r.estado === k).length;
     if (!silencioso) st.textContent = res.length + ' filas revisadas.';
@@ -350,14 +483,14 @@
           <h3>Si solo recibimos «Colun 1 L»</h3>
           <p>Primero se pregunta por la variedad. Si quedan dos envases posibles, se solicita el código o se muestran ambos. Los campos sin datos se devuelven como null.</p>
           <div class="btns"><a class="link link--action" id="ver-prod" href="#/">Ver producto ${ARROW}</a><a class="link link--action" href="#/como-funciona">Cómo funciona ${ARROW}</a></div>
-          <p class="small">Las consultas por ean o id llegan al servidor (api/v1/productos.php). La búsqueda por texto (q) se resuelve en el navegador. Es solo lectura.</p>
+          <p class="small">Las consultas por ean o id llegan al servidor (api/v1/productos.php), igual que la búsqueda por texto (q). Las consultas de leche del piloto se resuelven en el navegador para mostrar la ambigüedad. Es solo lectura.</p>
         </div>
       </div>`;
     const run = async path => {
       const m = String(path).trim().match(/^\/v1\/productos\??(.*)$/);
       let r, origen = 'simulación local';
       if (!m) r = { status: 404, body: { error: 'Ruta no disponible. Usa /v1/productos?ean=…, ?q=… o ?id=…' } };
-      else if (API && !new URLSearchParams(m[1]).has('q')) {
+      else if (API && !U.esDelPiloto(new URLSearchParams(m[1]).get('q') || '')) {
         try { const res = await fetch(API + '?' + m[1], { headers: { Accept: 'application/json' } }); r = { status: res.status, body: await res.json() }; origen = 'servidor'; }
         catch (e) { r = U.apiProductos(new URLSearchParams(m[1])); }
       } else r = U.apiProductos(new URLSearchParams(m[1]));
@@ -365,8 +498,9 @@
       $('#api-out').innerHTML = esc(JSON.stringify(r.body, null, 2)).replace(/(&quot;(precio_clp|stock)&quot;: null)/g, '<span class="k-null">$1</span>');
       const b = r.body;
       let t;
-      if (b.id_piloto) t = `«El código corresponde a ${b.envase ? 'la caja ' + b.envase + ' de ' : ''}${b.volumen_ml >= 1000 ? 'un litro' : b.volumen_ml + ' ml'}. ${b.tiendas_mismo_ean.length >= 2 ? 'Dos tiendas indican el mismo EAN.' : b.tiendas_mismo_ean.length ? 'Una tienda indica el mismo EAN.' : 'Aún no hay tiendas con el mismo código.'}${b.estado === 'ean_candidato' ? ' El EAN es candidato: falta la etiqueta.' : b.estado === 'sin_ean' ? ' No hay EAN corroborado.' : ''} Falta confirmar el precio y la disponibilidad».`;
+      if (b.id_piloto) t = `«El código corresponde a ${b.envase ? 'la caja ' + b.envase + ' de ' : ''}${b.volumen_ml === 1000 || (b.contenido === 1000 && b.unidad === 'ml') ? 'un litro' : b.volumen_ml ? b.volumen_ml + ' ml' : b.nombre}. ${b.tiendas_mismo_ean.length >= 2 ? 'Dos tiendas indican el mismo EAN.' : b.tiendas_mismo_ean.length ? 'Una tienda indica el mismo EAN.' : 'Aún no hay tiendas con el mismo código.'}${b.estado === 'ean_sin_verificar' ? ' Los datos vienen de una carga sin verificar.' : b.estado === 'ean_candidato' ? ' El EAN es candidato: falta la etiqueta.' : b.estado === 'sin_ean' ? ' No hay EAN corroborado.' : ''} Falta confirmar el precio y la disponibilidad».`;
       else if (b.estado === 'ambiguo') t = `«Hay ${b.opciones.length} presentaciones posibles. Necesito ${b.falta.join(', ')} para elegir una».`;
+      else if (b.estado === 'resultados') t = `«Encontré ${b.total} productos posibles. Necesito el código de barras para confirmar uno».`;
       else if (b.estado === 'no_confirmado') t = `«No puedo confirmar el código. ${b.motivo}»`;
       else t = '«No encontré esa presentación en el piloto».';
       $('#asistente').textContent = t;
@@ -409,19 +543,21 @@
   }
 
   /* ---------- Enrutado ---------- */
-  const NAV = { '': 'buscar', producto: 'buscar', eleccion: 'buscar', tiendas: 'buscar', empresas: 'empresas', desarrolladores: 'desarrolladores', 'como-funciona': 'como' };
-  const TITULOS = { '': '¿Es el mismo producto?', producto: 'Ficha', eleccion: '¿Cuál es tu caja?', tiendas: 'Tiendas', empresas: 'Revisión de catálogo', desarrolladores: 'Desarrolladores', 'como-funciona': 'Cómo funciona' };
+  const NAV = { '': 'buscar', catalogo: 'catalogo', producto: 'buscar', eleccion: 'buscar', tiendas: 'buscar', empresas: 'empresas', desarrolladores: 'desarrolladores', 'como-funciona': 'como' };
+  const TITULOS = { catalogo: 'Catálogo', '': '¿Es el mismo producto?', producto: 'Ficha', eleccion: '¿Cuál es tu caja?', tiendas: 'Tiendas', empresas: 'Revisión de catálogo', desarrolladores: 'Desarrolladores', 'como-funciona': 'Cómo funciona' };
   function route() {
     const h = location.hash.replace(/^#\/?/, '');
     const [path, qs] = h.split('?');
     const [seg, arg] = path.split('/');
     const params = new URLSearchParams(qs || '');
     if (h.startsWith('socios')) return;
+    turno++;
     document.querySelectorAll('[data-nav]').forEach(a => a.dataset.nav === NAV[seg] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    const ids = (arg || '').split(',').filter(Boolean);
+    const ids = decodeURIComponent(arg || '').split(',').filter(Boolean);
     switch (seg) {
       case '': vistaInicio(params); break;
-      case 'producto': vistaProducto(arg); break;
+      case 'catalogo': vistaCatalogo(params); break;
+      case 'producto': vistaProducto(decodeURIComponent(arg || '')); break;
       case 'eleccion': vistaEleccion(ids); break;
       case 'tiendas': vistaTiendas(ids); break;
       case 'empresas': vistaEmpresas(); break;

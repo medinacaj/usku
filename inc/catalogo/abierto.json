@@ -1,0 +1,23 @@
+{
+ "corte": "2026-12-21",
+ "total": 11021,
+ "rubros": {
+  "Dulces y snacks": 2078,
+  "Despensa": 1971,
+  "Lácteos y huevos": 1248,
+  "Por clasificar": 934,
+  "Carnes y embutidos": 793,
+  "Bebidas": 773,
+  "Frutas y verduras": 621,
+  "Desayuno y café": 617,
+  "Suplementos": 584,
+  "Vinos, cervezas y licores": 482,
+  "Panadería": 323,
+  "Pescados y mariscos": 288,
+  "Congelados": 164,
+  "Cuidado personal": 86,
+  "Bebé": 24,
+  "Mascotas": 19,
+  "Limpieza y hogar": 16
+ }
+}

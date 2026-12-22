@@ -8,6 +8,7 @@ $c = [
     'productos' => $n('SELECT COUNT(*) FROM productos WHERE activo = 1'),
     'sin_ean' => $n('SELECT COUNT(*) FROM productos WHERE activo = 1 AND ean IS NULL'),
     'candidatos' => $n("SELECT COUNT(*) FROM productos WHERE activo = 1 AND estado_ean = 'candidato'"),
+    'sin_verificar' => $n("SELECT COUNT(*) FROM productos WHERE activo = 1 AND estado_ean = 'sin_verificar'"),
     'tiendas' => $n('SELECT COUNT(*) FROM ofertas'),
     'confirmadas' => $n("SELECT COUNT(*) FROM ofertas WHERE identidad = 'mismo_ean'"),
     'precios' => $n('SELECT COUNT(*) FROM precios'),
@@ -20,7 +21,8 @@ cabecera('Inicio', $u, 'index');
 <p class="lead">Desde aquí mantienes el catálogo que ve el sitio: productos, tiendas que los venden y precios verificados. Cada cambio queda en el historial con su motivo.</p>
 
 <div class="stats">
-  <a href="productos.php" class="stat"><b><?= $c['productos'] ?></b><span>presentaciones activas</span></a>
+  <a href="productos.php" class="stat"><b><?= number_format($c['productos'], 0, ',', '.') ?></b><span>presentaciones activas</span></a>
+  <a href="importar.php" class="stat"><b><?= number_format($c['sin_verificar'], 0, ',', '.') ?></b><span>de carga masiva, sin verificar</span></a>
   <a href="productos.php?filtro=sin_ean" class="stat"><b><?= $c['sin_ean'] ?></b><span>sin código de barras</span></a>
   <a href="productos.php?filtro=candidato" class="stat"><b><?= $c['candidatos'] ?></b><span>con EAN por confirmar</span></a>
   <a href="tiendas.php" class="stat"><b><?= $c['confirmadas'] ?> / <?= $c['tiendas'] ?></b><span>tiendas con identidad confirmada</span></a>
@@ -29,7 +31,8 @@ cabecera('Inicio', $u, 'index');
 
 <h2>Qué hacer ahora</h2>
 <ol class="todo">
-  <li><b>Confirma los EAN candidatos.</b> Mira la etiqueta física o la ficha vigente del fabricante y cambia el estado a «Documentado». <a href="productos.php?filtro=candidato">Ver candidatos →</a></li>
+<?php if (!$c['sin_verificar']): ?>  <li><b>Amplía el catálogo.</b> Tienes miles de productos reales listos para cargar con un botón. <a href="importar.php">Ir a Carga masiva →</a></li>
+<?php endif; ?>  <li><b>Confirma los EAN candidatos.</b> Mira la etiqueta física o la ficha vigente del fabricante y cambia el estado a «Documentado». <a href="productos.php?filtro=candidato">Ver candidatos →</a></li>
   <li><b>Carga precios verificados</b> de las tiendas con el mismo EAN, con fecha, comuna y enlace. <a href="precios.php">Cargar precios →</a></li>
   <li><b>Agrega tiendas</b> cuando encuentres una ficha que declare el mismo código. <a href="tienda.php">Nueva tienda →</a></li>
 </ol>

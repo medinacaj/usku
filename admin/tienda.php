@@ -8,8 +8,15 @@ $o = $id ? oferta($id) : null;
 if ($id && !$o) { http_response_code(404); exit('Ficha no encontrada.'); }
 $nuevo = !$o;
 if ($nuevo) $o = ['id' => 0, 'tienda' => '', 'grupo' => '', 'identidad' => 'candidato', 'ean' => '', 'titulo' => '', 'url' => '', 'nota' => '', 'para' => []];
-$productos = $pdo->query('SELECT * FROM productos ORDER BY activo DESC, id')->fetchAll();
-$porId = array_column($productos, null, 'id');
+if ($nuevo && ($x = producto(strtoupper((string)($_GET['producto'] ?? ''))))) $o = array_merge($o, ['para' => [$x['id']], 'ean' => (string)$x['ean']]);
+$cargar = function (array $ids) use ($pdo): array {
+    $ids = array_slice(array_values(array_unique(array_map('strval', $ids))), 0, 50);
+    if (!$ids) return [];
+    $st = $pdo->prepare('SELECT * FROM productos WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
+    $st->execute($ids);
+    return array_column($st->fetchAll(), null, 'id');
+};
+$porId = $cargar($_SERVER['REQUEST_METHOD'] === 'POST' ? array_filter((array)($_POST['para'] ?? []), 'is_string') : $o['para']);
 $errores = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -70,12 +77,36 @@ cabecera($nuevo ? 'Nueva ficha de tienda' : $o['tienda'], $u, 'tiendas');
   <fieldset><legend>Identidad</legend>
     <?php foreach (IDENTIDADES as $k => $t): ?><label class="check"><input type="radio" name="identidad" value="<?= h($k) ?>" <?= $o['identidad'] === $k ? 'checked' : '' ?>> <?= h($t) ?></label><?php endforeach; ?>
     <p class="muted small">«Mismo EAN» exige un solo producto y que el código de la tienda sea igual al del producto. Solo esas fichas reciben precios.</p>
-    <div class="checklist" role="group" aria-label="Productos">
-      <?php foreach ($productos as $p): ?><label class="check"><input type="checkbox" name="para[]" value="<?= h($p['id']) ?>" <?= in_array($p['id'], $o['para'], true) ? 'checked' : '' ?>> <code><?= h($p['id']) ?></code> <?= h(nombre_producto($p)) ?><?= $p['activo'] ? '' : ' (desactivado)' ?></label><?php endforeach; ?>
+    <label>Buscar producto <input type="search" id="buscar-prod" placeholder="Nombre, marca o código de barras" autocomplete="off"><small>Marca abajo los que correspondan.</small></label>
+    <div class="checklist" id="lista-prod" role="group" aria-label="Productos">
+      <?php foreach ($porId as $p): ?><label class="check"><input type="checkbox" name="para[]" value="<?= h($p['id']) ?>" <?= in_array($p['id'], $o['para'], true) ? 'checked' : '' ?>> <code><?= h($p['id']) ?></code> <?= h(nombre_producto($p)) ?><?= $p['activo'] ? '' : ' (desactivado)' ?></label><?php endforeach; ?>
     </div>
   </fieldset>
   <div class="full"><?= campo_motivo('Ej.: la ficha declara el EAN 7802920007410') ?><button class="u-btn"><?= $nuevo ? 'Agregar ficha' : 'Guardar cambios' ?></button></div>
 </form>
+<script>
+{
+  const q = document.getElementById('buscar-prod'), lista = document.getElementById('lista-prod'); let t, n = 0;
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(async () => {
+    const yo = ++n;
+    // Lo marcado se conserva; los resultados anteriores sin marcar se reemplazan
+    const limpiar = () => lista.querySelectorAll('label').forEach(l => { if (!l.querySelector('input').checked) l.remove(); });
+    if (q.value.trim().length < 2) return limpiar();
+    const d = await fetch('../api/v1/catalogo.php?q=' + encodeURIComponent(q.value.trim())).then(r => r.json()).catch(() => null);
+    if (yo !== n || !d) return;
+    limpiar();
+    d.productos.forEach(p => {
+      if ([...lista.querySelectorAll('input')].some(i => i.value === p.id)) return;
+      const l = document.createElement('label'), i = document.createElement('input'), c = document.createElement('code');
+      l.className = 'check'; i.type = 'checkbox'; i.name = 'para[]'; i.value = p.id; c.textContent = p.id;
+      const med = p.ml ? p.ml + ' ml' : p.g ? p.g + ' g' : p.cuenta ? p.cuenta + ' un' : '';
+      l.append(i, ' ', c, ' ' + [p.marca, p.nombre || [p.categoria, p.variedad, p.grasa, p.linea].filter(Boolean).join(' '), (p.unidades > 1 ? p.unidades + ' × ' : '') + med, p.envase].filter(Boolean).join(' · '));
+      lista.append(l);
+    });
+  }, 250); });
+}
+</script>
 <?php if (!$nuevo): ?>
 <details class="danger"><summary>Borrar esta ficha</summary>
   <form method="post" class="form"><?= csrf_campo() ?><?= campo_motivo('Ej.: la tienda retiró el producto') ?><button class="u-btn danger-btn" name="accion" value="borrar" onclick="return confirm('¿Borrar esta ficha y sus precios?')">Borrar ficha y sus precios</button></form>

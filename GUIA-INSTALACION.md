@@ -2,10 +2,12 @@
 
 Tiempo estimado: 15 minutos. No necesitas saber programar.
 
+> **¿Ya tienes USKU instalado?** No repitas la instalación: ve a «Actualizar un sitio ya instalado», más abajo.
+
 ## Lo que necesitas
 
 - Acceso a cPanel de tu hosting.
-- El archivo **USKU-v0.3-hosting.zip**.
+- El archivo **USKU-v0.4-instalacion-nueva.zip**.
 - Un certificado SSL activo (https://). Es gratis en cPanel → **SSL/TLS Status** o **Let's Encrypt**. Sin https el escáner no puede abrir la cámara del celular; solo podrá leer fotos.
 - PHP 7.4 o superior (casi todos los hostings lo tienen; se revisa en cPanel → «Seleccionar versión de PHP» o «MultiPHP Manager»).
 
@@ -15,7 +17,7 @@ Tiempo estimado: 15 minutos. No necesitas saber programar.
 2. Entra a la carpeta **public_html**.
    - Si quieres que USKU quede en `tudominio.cl/usku`, crea dentro una carpeta llamada `usku` y entra en ella.
    - Si quieres usar un subdominio (por ejemplo `usku.tudominio.cl`), créalo primero en cPanel → **Dominios** y entra a la carpeta que te indique.
-3. Pulsa **Cargar** y sube `USKU-v0.3-hosting.zip`.
+3. Pulsa **Cargar** y sube `USKU-v0.4-instalacion-nueva.zip`.
 4. Vuelve a la carpeta, haz clic derecho sobre el zip y elige **Extraer**. Luego borra el zip.
 5. Deben quedar a la vista: `index.php`, `install.php`, y las carpetas `admin`, `api`, `assets` e `inc`. Si quedaron dentro de otra carpeta `usku`, muévelas un nivel arriba.
 
@@ -50,6 +52,7 @@ El sitio queda marcado para que Google no lo indexe mientras sea un piloto.
 | --- | --- |
 | Inicio | Resumen y tareas pendientes. |
 | Productos | Agregar o corregir presentaciones de cualquier categoría (leche, aceite, arroz, pañales u otra): marca, variedad, contenido, envase, EAN y fuentes. |
+| Carga masiva | Sumar miles de productos: la base abierta incluida (11.021 productos) o tu propio CSV de Excel. |
 | Tiendas | Registrar fichas de tiendas. Solo las que declaran **el mismo EAN** se comparan. |
 | Precios | Cargar precios verificados uno a uno o con un CSV (hay plantilla). Cada precio lleva fecha, comuna y enlace. |
 | Historial | Todo cambio queda registrado con fecha, persona y motivo. |
@@ -70,7 +73,24 @@ Para cargar precios desde Excel: descarga la plantilla en **Precios**, compléta
 3. Completa **Variedad** (lo que la distingue: «maravilla», «grado 2», «talla G»), **Contenido** y **Medido en** (ml, g o unidades).
 4. Agrega al menos una fuente real (enlace a la ficha del fabricante o la tienda). Sin fuente no se guarda.
 
-El paquete trae solo las 20 leches del piloto: las otras categorías se cargan con datos verificados, no vienen inventadas.
+## Actualizar un sitio ya instalado (de la 0.3 a la 0.4)
+
+Tus productos, precios, cuentas y claves se conservan.
+
+1. En el panel actual, abre **Inicio** → «Descargar respaldo (JSON)» y guarda el archivo.
+2. En cPanel → **Administrador de archivos**, entra a la carpeta donde está USKU (la que contiene `index.php`).
+3. Pulsa **Cargar** y sube `USKU-v0.4-actualizacion.zip`. Usa ese archivo y no el de instalación nueva: el otro borraría la clave de acceso al sitio.
+4. Vuelve a la carpeta, clic derecho sobre el zip → **Extraer** → confirma en esa misma carpeta. Después borra el zip.
+5. Entra al panel. La base se actualiza sola la primera vez.
+6. Abre **Carga masiva** → «Cargar 11.021 productos» y espera a que diga «Listo».
+
+Si algo no te convence, en **Carga masiva** puedes quitar toda la base abierta con un botón; tus fichas revisadas se quedan.
+
+## Sobre los productos «Sin verificar»
+
+La base incluida viene de Open Food Facts y sus proyectos hermanos (licencia ODbL): la completan personas voluntarias, así que puede tener errores o datos faltantes. Por eso USKU los marca «Sin verificar». No trae precios ni stock. Si corriges uno en el panel con la etiqueta en la mano, pasa a ser una ficha revisada y las cargas siguientes no la cambian.
+
+La licencia pide mencionar la fuente (el sitio ya lo hace al pie) y, si algún día publicas el sitio, compartir la base derivada bajo la misma licencia.
 
 ## Respaldo
 

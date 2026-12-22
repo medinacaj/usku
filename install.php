@@ -30,6 +30,7 @@ if (!$instalado && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errores) {
         try {
             foreach (array_filter(array_map('trim', explode(';', file_get_contents(__DIR__ . '/inc/schema.sql')))) as $sql) $pdo->exec($sql);
+            migrar($pdo);
             if ((int)$pdo->query('SELECT COUNT(*) FROM productos')->fetchColumn() === 0) {
                 $pdo->beginTransaction();
                 cargar_semilla($pdo);
@@ -57,6 +58,7 @@ function cargar_semilla(PDO $pdo): void {
     $if = $pdo->prepare('INSERT INTO fuentes (producto_id, nombre, url, orden) VALUES (?,?,?,?)');
     foreach ($s['catalogo'] as $p) {
         $ip->execute([$p['id'], 'leche', $p['marca'], $p['grasa'], $p['linea'], $p['lactosa'] ? 1 : 0, $p['sabor'] ?? null, $p['ml'], 'ml', $p['unidades'], $p['envase'] ?? null, $p['envaseCandidato'] ?? null, $p['ean'] ?? null, $p['estadoEan'] ?? null, !empty($p['packTienda']) ? 1 : 0, $now]);
+        $pdo->prepare('UPDATE productos SET rubro = ?, busqueda = ? WHERE id = ?')->execute(['Lácteos y huevos', texto_busqueda(['categoria' => 'leche', 'contenido' => $p['ml'], 'unidad' => 'ml'] + $p), $p['id']]);
         foreach ($p['fuentes'] as $i => $f) $if->execute([$p['id'], $f['nombre'], $f['url'], $i]);
     }
     $io = $pdo->prepare('INSERT INTO ofertas (tienda, grupo, identidad, ean, titulo, url, nota, actualizado) VALUES (?,?,?,?,?,?,?,?)');
@@ -82,7 +84,7 @@ function cargar_semilla(PDO $pdo): void {
   <p class="btns"><a class="u-btn" href="./">Ir al sitio</a> <a class="u-btn u-btn--line" href="admin/">Ir al panel</a></p>
 <?php elseif ($ok): ?>
   <h1>Instalación lista</h1>
-  <p>Se crearon las tablas, se cargaron las 20 presentaciones del piloto y tu cuenta de administrador.</p>
+  <p>Se crearon las tablas, se cargaron las 20 presentaciones del piloto y tu cuenta de administrador. Para sumar miles de productos, entra al panel y abre <b>Carga masiva</b>.</p>
   <div class="note"><b>Último paso:</b> borra el archivo <b>install.php</b> desde el Administrador de archivos de cPanel.</div>
   <p class="btns"><a class="u-btn" href="admin/">Entrar al panel</a> <a class="u-btn u-btn--line" href="./">Ver el sitio</a></p>
 <?php else: ?>

@@ -19,7 +19,7 @@ header('Content-Type: text/html; charset=utf-8');
   <link rel="icon" href="assets/marca/USKU-Icono-32.png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/marca/USKU-Icono-180.png">
   <link rel="stylesheet" href="assets/ui/usku.css">
-  <link rel="stylesheet" href="assets/css/app.css?v=3">
+  <link rel="stylesheet" href="assets/css/app.css?v=4">
 </head>
 <body class="usku">
   <a class="skip" href="#main">Saltar al contenido</a>
@@ -28,6 +28,7 @@ header('Content-Type: text/html; charset=utf-8');
       <a href="#/" class="brand" aria-label="USKU, inicio"><img class="u-sign" src="assets/marca/USKU-Logo.svg" alt="USKU"></a>
       <nav class="u-nav site-nav" aria-label="Principal">
         <a href="#/" data-nav="buscar">Buscar</a>
+        <a href="#/catalogo" data-nav="catalogo">Catálogo</a>
         <a href="#/empresas" data-nav="empresas">Empresas</a>
         <a href="#/desarrolladores" data-nav="desarrolladores">Desarrolladores</a>
         <a href="#/como-funciona" data-nav="como">Cómo funciona</a>
@@ -41,12 +42,15 @@ header('Content-Type: text/html; charset=utf-8');
     <footer class="site-footer">
       <p class="u-label">Piloto Chile · datos actualizados al <?= h($corte) ?> · precios solo con fecha y fuente</p>
       <p>USKU es una plataforma independiente. Las marcas y nombres comerciales pertenecen a sus titulares. Su mención identifica fuentes y productos. Cualquier patrocinio o relación comercial se indicará expresamente.</p>
+<?php if ($datos['abierto']): ?>
+      <p>Parte del catálogo proviene de <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> y sus proyectos hermanos, disponible bajo la <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License</a>. Son datos colaborativos, sin verificar por USKU.</p>
+<?php endif; ?>
     </footer>
   </div>
 
   <script>window.USKU_DATA = <?= $json ?>;</script>
-  <script src="assets/js/engine.js?v=3"></script>
-  <script src="assets/js/scanner.js?v=3"></script>
-  <script src="assets/js/app.js?v=3"></script>
+  <script src="assets/js/engine.js?v=4"></script>
+  <script src="assets/js/scanner.js?v=4"></script>
+  <script src="assets/js/app.js?v=4"></script>
 </body>
 </html>
