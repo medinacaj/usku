@@ -19,7 +19,7 @@ header('Content-Type: text/html; charset=utf-8');
   <link rel="icon" href="assets/marca/USKU-Icono-32.png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/marca/USKU-Icono-180.png">
   <link rel="stylesheet" href="assets/ui/usku.css">
-  <link rel="stylesheet" href="assets/css/app.css?v=4">
+  <link rel="stylesheet" href="assets/css/app.css?v=5">
 </head>
 <body class="usku">
   <a class="skip" href="#main">Saltar al contenido</a>
@@ -49,8 +49,8 @@ header('Content-Type: text/html; charset=utf-8');
   </div>
 
   <script>window.USKU_DATA = <?= $json ?>;</script>
-  <script src="assets/js/engine.js?v=4"></script>
-  <script src="assets/js/scanner.js?v=4"></script>
-  <script src="assets/js/app.js?v=4"></script>
+  <script src="assets/js/engine.js?v=5"></script>
+  <script src="assets/js/scanner.js?v=5"></script>
+  <script src="assets/js/app.js?v=5"></script>
 </body>
 </html>

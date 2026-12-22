@@ -475,6 +475,7 @@
             <button type="button" data-q="/v1/productos?q=Colun semidescremada sin lactosa 1 L">q ambigua</button>
             <button type="button" data-q="/v1/productos?ean=7802920007411">ean inválido</button>
             <button type="button" data-q="/v1/productos?id=CL-LCH-011">id sin EAN</button>
+            <button type="button" data-q="/v1/resolve-product?query_title=Leche Colun descremada sin lactosa 1 L">resolver un título</button>
           </div>
         </div>
         <div class="assistant">
@@ -483,13 +484,17 @@
           <h3>Si solo recibimos «Colun 1 L»</h3>
           <p>Primero se pregunta por la variedad. Si quedan dos envases posibles, se solicita el código o se muestran ambos. Los campos sin datos se devuelven como null.</p>
           <div class="btns"><a class="link link--action" id="ver-prod" href="#/">Ver producto ${ARROW}</a><a class="link link--action" href="#/como-funciona">Cómo funciona ${ARROW}</a></div>
-          <p class="small">Las consultas por ean o id llegan al servidor (api/v1/productos.php), igual que la búsqueda por texto (q). Las consultas de leche del piloto se resuelven en el navegador para mostrar la ambigüedad. Es solo lectura.</p>
+          <p class="small">Las consultas por ean o id llegan al servidor (api/v1/productos.php), igual que la búsqueda por texto (q). Las consultas de leche del piloto se resuelven en el navegador para mostrar la ambigüedad. Es solo lectura. Para agentes: <code>POST /v1/resolve-product</code> identifica un título, enlace o código, y <code>GET /v1/canonical-products/{id}/offers</code> compara sus ofertas.</p>
         </div>
       </div>`;
     const run = async path => {
       const m = String(path).trim().match(/^\/v1\/productos\??(.*)$/);
       let r, origen = 'simulación local';
-      if (!m) r = { status: 404, body: { error: 'Ruta no disponible. Usa /v1/productos?ean=…, ?q=… o ?id=…' } };
+      const res1 = String(path).trim().match(/^\/v1\/resolve-product\??(.*)$/);
+      if (res1 && API) {
+        try { const x = await fetch(API.replace('productos.php', 'resolve-product.php') + '?' + new URLSearchParams(res1[1]), { headers: { Accept: 'application/json' } }); r = { status: x.status, body: await x.json() }; origen = 'servidor'; }
+        catch (e) { r = { status: 503, body: { error: 'No se pudo consultar el servidor.' } }; }
+      } else if (!m) r = { status: 404, body: { error: 'Ruta no disponible. Usa /v1/productos?ean=…, ?q=… o ?id=…, o /v1/resolve-product?query_title=…' } };
       else if (API && !U.esDelPiloto(new URLSearchParams(m[1]).get('q') || '')) {
         try { const res = await fetch(API + '?' + m[1], { headers: { Accept: 'application/json' } }); r = { status: res.status, body: await res.json() }; origen = 'servidor'; }
         catch (e) { r = U.apiProductos(new URLSearchParams(m[1])); }
@@ -498,7 +503,8 @@
       $('#api-out').innerHTML = esc(JSON.stringify(r.body, null, 2)).replace(/(&quot;(precio_clp|stock)&quot;: null)/g, '<span class="k-null">$1</span>');
       const b = r.body;
       let t;
-      if (b.id_piloto) t = `«El código corresponde a ${b.envase ? 'la caja ' + b.envase + ' de ' : ''}${b.volumen_ml === 1000 || (b.contenido === 1000 && b.unidad === 'ml') ? 'un litro' : b.volumen_ml ? b.volumen_ml + ' ml' : b.nombre}. ${b.tiendas_mismo_ean.length >= 2 ? 'Dos tiendas indican el mismo EAN.' : b.tiendas_mismo_ean.length ? 'Una tienda indica el mismo EAN.' : 'Aún no hay tiendas con el mismo código.'}${b.estado === 'ean_sin_verificar' ? ' Los datos vienen de una carga sin verificar.' : b.estado === 'ean_candidato' ? ' El EAN es candidato: falta la etiqueta.' : b.estado === 'sin_ean' ? ' No hay EAN corroborado.' : ''} Falta confirmar el precio y la disponibilidad».`;
+      if (b.decision) t = { MATCH: `«Es ${b.variant && b.variant.variant_name}. ${b.reason}»`, VARIANT_REQUIRED: `«${b.reason}»` }[b.decision] || `«No puedo confirmarlo. ${b.reason}»`;
+      else if (b.id_piloto) t = `«El código corresponde a ${b.envase ? 'la caja ' + b.envase + ' de ' : ''}${b.volumen_ml === 1000 || (b.contenido === 1000 && b.unidad === 'ml') ? 'un litro' : b.volumen_ml ? b.volumen_ml + ' ml' : b.nombre}. ${b.tiendas_mismo_ean.length >= 2 ? 'Dos tiendas indican el mismo EAN.' : b.tiendas_mismo_ean.length ? 'Una tienda indica el mismo EAN.' : 'Aún no hay tiendas con el mismo código.'}${b.estado === 'ean_sin_verificar' ? ' Los datos vienen de una carga sin verificar.' : b.estado === 'ean_candidato' ? ' El EAN es candidato: falta la etiqueta.' : b.estado === 'sin_ean' ? ' No hay EAN corroborado.' : ''} Falta confirmar el precio y la disponibilidad».`;
       else if (b.estado === 'ambiguo') t = `«Hay ${b.opciones.length} presentaciones posibles. Necesito ${b.falta.join(', ')} para elegir una».`;
       else if (b.estado === 'resultados') t = `«Encontré ${b.total} productos posibles. Necesito el código de barras para confirmar uno».`;
       else if (b.estado === 'no_confirmado') t = `«No puedo confirmar el código. ${b.motivo}»`;

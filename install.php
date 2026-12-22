@@ -34,6 +34,8 @@ if (!$instalado && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ((int)$pdo->query('SELECT COUNT(*) FROM productos')->fetchColumn() === 0) {
                 $pdo->beginTransaction();
                 cargar_semilla($pdo);
+                completar_comercios($pdo);
+                asignar_canonicos($pdo);
                 $pdo->commit();
             }
             $st = $pdo->prepare('INSERT INTO usuarios (email, nombre, pass_hash, creado) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE nombre = VALUES(nombre), pass_hash = VALUES(pass_hash)');

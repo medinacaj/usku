@@ -18,32 +18,6 @@ $porOferta = array_column($confirmadas, null, 'id');
 $porClave = [];
 foreach ($confirmadas as $x) $porClave[$x['ean'] . '|' . mb_strtolower(trim($x['tienda']))] = $x;
 
-/* Valida una fila de precio. Devuelve [datos, error] */
-function validar_precio(array $r, array $oferta): array {
-    $precio = (int)preg_replace('/[^\d]/', '', (string)($r['precio_clp'] ?? ''));
-    $tipo = strtolower(trim((string)($r['tipo'] ?? 'normal'))) ?: 'normal';
-    $stock = strtolower(str_replace(' ', '_', trim((string)($r['stock'] ?? 'sin_dato')))) ?: 'sin_dato';
-    $comuna = trim((string)($r['comuna'] ?? ''));
-    $cap = trim(str_replace('T', ' ', (string)($r['capturado'] ?? '')));
-    $url = trim((string)($r['fuente_url'] ?? '')) ?: $oferta['url'];
-    $ts = strtotime($cap);
-    if ($precio < 1 || $precio > 10000000) return [null, 'Precio no válido.'];
-    if (!isset(TIPOS_PRECIO[$tipo])) return [null, 'Tipo debe ser normal o promocional.'];
-    if (!isset(STOCKS[$stock])) return [null, 'Stock debe ser disponible, sin_stock o sin_dato.'];
-    if ($comuna === '') return [null, 'Falta la comuna.'];
-    if ($cap === '' || $ts === false) return [null, 'Falta la fecha y hora de captura (AAAA-MM-DD HH:MM).'];
-    if ($ts > time() + 600) return [null, 'La fecha de captura está en el futuro.'];
-    if (!preg_match('#^https?://#i', $url)) return [null, 'La fuente debe ser un enlace http(s).'];
-    return [['oferta_id' => (int)$oferta['id'], 'producto_id' => $oferta['producto_id'], 'precio_clp' => $precio, 'tipo' => $tipo, 'stock' => $stock,
-             'comuna' => mb_substr($comuna, 0, 80), 'capturado' => date('Y-m-d H:i:s', $ts), 'fuente_url' => mb_substr($url, 0, 500),
-             'despacho' => trim((string)($r['despacho'] ?? '')) !== '' ? mb_substr(trim((string)$r['despacho']), 0, 255) : null], null];
-}
-function guardar_precio(array $d, array $u): int {
-    db()->prepare('INSERT INTO precios (oferta_id, producto_id, precio_clp, tipo, stock, comuna, capturado, fuente_url, despacho, usuario_id, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-        ->execute([$d['oferta_id'], $d['producto_id'], $d['precio_clp'], $d['tipo'], $d['stock'], $d['comuna'], $d['capturado'], $d['fuente_url'], $d['despacho'], $u['id'], ahora()]);
-    return (int)db()->lastInsertId();
-}
-
 $errores = []; $reporte = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accion = post('accion');

@@ -3,12 +3,12 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/inc/bootstrap.php';
 
 function cabecera(string $titulo, ?array $u, string $activo = ''): void {
-    $menu = ['index' => 'Inicio', 'productos' => 'Productos', 'importar' => 'Carga masiva', 'tiendas' => 'Tiendas', 'precios' => 'Precios', 'historial' => 'Historial', 'cuenta' => 'Cuenta'];
+    $menu = ['index' => 'Inicio', 'productos' => 'Productos', 'importar' => 'Carga masiva', 'publicaciones' => 'Publicaciones', 'tiendas' => 'Tiendas', 'precios' => 'Precios', 'historial' => 'Historial', 'cuenta' => 'Cuenta'];
     $a = tomar_aviso();
     ?><!doctype html>
 <html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title><?= h($titulo) ?> · Panel USKU</title><link rel="icon" href="../assets/marca/USKU-Icono.svg">
-<link rel="stylesheet" href="../assets/ui/usku.css"><link rel="stylesheet" href="../assets/css/admin.css?v=4"></head>
+<link rel="stylesheet" href="../assets/ui/usku.css"><link rel="stylesheet" href="../assets/css/admin.css?v=5"></head>
 <body class="usku"><div class="wrap">
 <header class="top">
   <a href="index.php" class="brand"><img class="u-sign" src="../assets/marca/USKU-Logo.svg" alt="USKU"><span class="u-label">Panel</span></a>

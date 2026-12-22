@@ -43,6 +43,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif ($n['ean'] === '') $errores[] = 'Con «Mismo EAN» escribe el código que declara la tienda.';
         elseif (($porId[$n['para'][0]]['ean'] ?? '') !== $n['ean']) $errores[] = 'El EAN de la tienda (' . $n['ean'] . ') no coincide con el del producto ' . $n['para'][0] . ' (' . ($porId[$n['para'][0]]['ean'] ?: 'sin EAN') . '). No es la misma presentación: usa «Candidato» o «Ambigua».';
     }
+    if ($n['identidad'] === 'revisada') {
+        if (count($n['para']) !== 1) $errores[] = 'Con «Revisada» la ficha corresponde a un solo producto.';
+        elseif (codigos_chocan($n['ean'], $porId[$n['para'][0]]['ean'] ?? null)) $errores[] = 'El código de la tienda y el del producto son distintos: no es la misma presentación.';
+    }
     if ($n['identidad'] === 'ambigua' && count($n['para']) < 2) $errores[] = 'Con «Ambigua» marca las presentaciones posibles (al menos dos).';
     if (!$errores) {
         $pdo->beginTransaction();
@@ -51,7 +55,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         else { $oid = (int)$o['id']; $pdo->prepare('UPDATE ofertas SET tienda=?, grupo=?, identidad=?, ean=?, titulo=?, url=?, nota=?, actualizado=? WHERE id=?')->execute(array_merge($vals, [$oid])); $pdo->prepare('DELETE FROM oferta_productos WHERE oferta_id = ?')->execute([$oid]); }
         $ip = $pdo->prepare('INSERT INTO oferta_productos (oferta_id, producto_id) VALUES (?,?)');
         foreach ($n['para'] as $pid) $ip->execute([$oid, $pid]);
-        if (!$nuevo && $n['identidad'] !== 'mismo_ean') $pdo->prepare('DELETE FROM precios WHERE oferta_id = ?')->execute([$oid]);
+        $pdo->prepare('UPDATE ofertas SET comercio_id = ? WHERE id = ?')->execute([comercio_id($pdo, $n['tienda'], $n['url'], $n['grupo']), $oid]);
+        if (in_array($n['identidad'], ['mismo_ean', 'revisada'], true)) {
+            vincular_oferta($pdo, $oid, $n['para'][0], $n['identidad']);
+            registrar_coincidencia($pdo, $oid, $porId[$n['para'][0]], 1.0, 'MANUAL', 'CONFIRMED', $motivo);
+        } elseif (!$nuevo) $pdo->prepare('DELETE FROM precios WHERE oferta_id = ?')->execute([$oid]);
         registrar('tienda', (string)$oid, $nuevo ? 'crear' : 'editar', $motivo, $nuevo ? null : $o, $n);
         $pdo->commit();
         aviso($nuevo ? 'Ficha de tienda agregada.' : 'Cambios guardados.');
@@ -76,7 +84,7 @@ cabecera($nuevo ? 'Nueva ficha de tienda' : $o['tienda'], $u, 'tiendas');
   </fieldset>
   <fieldset><legend>Identidad</legend>
     <?php foreach (IDENTIDADES as $k => $t): ?><label class="check"><input type="radio" name="identidad" value="<?= h($k) ?>" <?= $o['identidad'] === $k ? 'checked' : '' ?>> <?= h($t) ?></label><?php endforeach; ?>
-    <p class="muted small">«Mismo EAN» exige un solo producto y que el código de la tienda sea igual al del producto. Solo esas fichas reciben precios.</p>
+    <p class="muted small">«Mismo EAN» exige un solo producto y que el código de la tienda sea igual al del producto. Solo esas fichas se comparan en el sitio. «Revisada» sirve cuando la tienda no publica el código: aparece en la API como confirmada por una persona.</p>
     <label>Buscar producto <input type="search" id="buscar-prod" placeholder="Nombre, marca o código de barras" autocomplete="off"><small>Marca abajo los que correspondan.</small></label>
     <div class="checklist" id="lista-prod" role="group" aria-label="Productos">
       <?php foreach ($porId as $p): ?><label class="check"><input type="checkbox" name="para[]" value="<?= h($p['id']) ?>" <?= in_array($p['id'], $o['para'], true) ? 'checked' : '' ?>> <code><?= h($p['id']) ?></code> <?= h(nombre_producto($p)) ?><?= $p['activo'] ? '' : ' (desactivado)' ?></label><?php endforeach; ?>
