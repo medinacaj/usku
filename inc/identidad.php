@@ -1,7 +1,8 @@
 <?php
 /* USKU · motor de identidad: ID canónico, variantes, coincidencia de publicaciones y ofertas.
    Un «canónico» agrupa las variantes de un mismo producto (tamaño, color, envase). Un código de barras identifica una variante.
-   Regla de fondo: solo el código de barras confirma sin intervención. El texto propone y una persona decide. */
+   Regla de fondo: en los archivos que sube una persona solo el código de barras confirma sin intervención.
+   La lectura automática (inc/ofertas_auto.php) también une cuando marca, nombre y medida son iguales, y lo deja indicado. */
 declare(strict_types=1);
 
 const CONFIANZA = ['gtin' => 1.0, 'enlace' => 0.99, 'reglas' => 0.95, 'familia' => 0.80, 'tope_parecido' => 0.70];
@@ -261,7 +262,7 @@ function resolver(PDO $pdo, array $x): array {
     if (!empty($x['url'])) {
         $url = limpiar_url((string)$x['url']);
         $st = $pdo->prepare("SELECT p.* FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id JOIN productos p ON p.id = op.producto_id AND p.activo = 1
-            WHERE o.url IN (?, ?) AND o.identidad IN ('mismo_ean', 'revisada') LIMIT 1");
+            WHERE o.url IN (?, ?) AND o.identidad IN ('mismo_ean', 'revisada', 'automatica') LIMIT 1");
         $st->execute([$url, $url . '/']);
         if ($p = $st->fetch()) return array_merge($r, ['nivel' => 'variante', 'producto' => $p, 'canonico_id' => $p['canonico_id'], 'metodo' => 'KNOWN_URL', 'confianza' => CONFIANZA['enlace'], 'motivo' => 'Enlace ya confirmado en USKU.']);
         if ($titulo === '') { $ruta = urldecode((string)parse_url($url, PHP_URL_PATH)); $titulo = (string)preg_replace('#[/_\-]+#', ' ', $ruta); $e = extraer($titulo); }
@@ -379,7 +380,7 @@ function procesar_publicacion(PDO $pdo, array $d): string {
                 ->execute([$d['titulo'], $d['url'], $d['ean'] ?: ($igual ? $o['ean'] : null), $d['marca'] ?: $o['marca'], $d['sku'] ?: $o['sku_comercio'], $pp, ahora(), $id]);
             // Misma publicación de antes: se respeta lo decidido y solo se suma el precio
             if ($igual && $o['identidad'] !== 'pendiente') {
-                if (in_array($o['identidad'], ['mismo_ean', 'revisada'], true)) {
+                if (in_array($o['identidad'], ['mismo_ean', 'revisada', 'automatica'], true)) {
                     $s = $pdo->prepare('SELECT producto_id FROM oferta_productos WHERE oferta_id = ?'); $s->execute([$id]);
                     if ($pid = $s->fetchColumn()) soltar_precio_pendiente($pdo, $id, (string)$pid);
                 }
@@ -436,17 +437,17 @@ function decidir_publicacion(PDO $pdo, int $id, ?string $productoId): ?string {
 /* ---------- Ofertas para comparar ---------- */
 /* Ofertas confirmadas de un canónico o de una sola variante, de la más barata a la más cara; sin precio al final */
 function ofertas_canonicas(PDO $pdo, string $canonico, ?string $variante = null): array {
-    $st = $pdo->prepare("SELECT o.id oferta_id, o.tienda, o.url, o.identidad, p.*, p.id producto_id FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id JOIN productos p ON p.id = op.producto_id AND p.activo = 1
+    $st = $pdo->prepare('SELECT o.id oferta_id, COALESCE(c.dias_vigencia, ' . DIAS_VIGENCIA . ") dias, o.tienda, o.url, o.identidad, p.*, p.id producto_id FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id JOIN productos p ON p.id = op.producto_id AND p.activo = 1
         LEFT JOIN comercios c ON c.id = o.comercio_id
-        WHERE o.identidad IN ('mismo_ean', 'revisada') AND COALESCE(c.activo, 1) = 1 AND p.canonico_id = ?" . ($variante ? ' AND p.variante_id = ?' : '') . ' ORDER BY o.id');
+        WHERE o.identidad IN ('mismo_ean', 'revisada', 'automatica') AND COALESCE(c.activo, 1) = 1 AND p.canonico_id = ?" . ($variante ? ' AND p.variante_id = ?' : '') . ' ORDER BY o.id');
     $st->execute($variante ? [$canonico, $variante] : [$canonico]);
     $pr = $pdo->prepare('SELECT precio_clp, tipo, stock, comuna, capturado FROM precios WHERE oferta_id = ? AND producto_id = ? ORDER BY capturado DESC, id DESC LIMIT 1');
-    $out = []; $limite = date('Y-m-d H:i:s', time() - DIAS_VIGENCIA * 86400);
+    $out = [];
     foreach ($st->fetchAll() as $o) {
-        $pr->execute([$o['oferta_id'], $o['producto_id']]); $x = $pr->fetch() ?: null;
+        $pr->execute([$o['oferta_id'], $o['producto_id']]); $x = $pr->fetch() ?: null; $limite = date('Y-m-d H:i:s', time() - (int)$o['dias'] * 86400);
         $out[] = ['merchant' => $o['tienda'], 'variant_id' => $o['variante_id'], 'variant_name' => nombre_producto($o), 'gtin' => $o['ean'], 'price' => $x ? (int)$x['precio_clp'] : null, 'currency' => 'CLP', 'price_type' => $x['tipo'] ?? null,
             'in_stock' => ['disponible' => true, 'sin_stock' => false][$x['stock'] ?? ''] ?? null, 'location' => $x['comuna'] ?? null, 'captured_at' => $x ? date('c', strtotime($x['capturado'])) : null,
-            'price_is_current' => $x ? $x['capturado'] >= $limite : null, 'match' => $o['identidad'] === 'mismo_ean' ? 'EXACT_GTIN' : 'MANUAL', 'url' => $o['url']];
+            'price_is_current' => $x ? $x['capturado'] >= $limite : null, 'match' => $o['identidad'] === 'mismo_ean' ? 'EXACT_GTIN' : ($o['identidad'] === 'automatica' ? 'AUTOMATIC' : 'MANUAL'), 'url' => $o['url']];
     }
     usort($out, function ($a, $b) { return [$a['price'] === null, $a['price'], $a['merchant']] <=> [$b['price'] === null, $b['price'], $b['merchant']]; });
     return $out;

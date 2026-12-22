@@ -7,7 +7,7 @@ const ENVASES = ['Mid', 'Edge', 'Leaf'];
 const CATEGORIAS = ['leche' => 'Leche', 'aceite' => 'Aceite', 'arroz' => 'Arroz', 'pañales' => 'Pañales'];
 const UNIDADES_MEDIDA = ['ml' => 'ml (líquidos)', 'g' => 'g (sólidos)', 'un' => 'unidades (por ejemplo, pañales)'];
 const ESTADOS_EAN = ['documentado' => 'Documentado (ficha legible del fabricante)', 'candidato' => 'Candidato (falta confirmar con la etiqueta)'];
-const IDENTIDADES = ['mismo_ean' => 'Mismo EAN (identidad confirmada)', 'revisada' => 'Revisada por una persona (sin código que lo confirme)', 'candidato' => 'Candidato (sin código que lo confirme)', 'ambigua' => 'Ambigua (puede ser más de una presentación)'];
+const IDENTIDADES = ['mismo_ean' => 'Mismo EAN (identidad confirmada)', 'revisada' => 'Revisada por una persona (sin código que lo confirme)', 'automatica' => 'Automática (coinciden marca, nombre y medida; sin código)', 'candidato' => 'Candidato (sin código que lo confirme)', 'ambigua' => 'Ambigua (puede ser más de una presentación)'];
 const TIPOS_PRECIO = ['normal' => 'Normal', 'promocional' => 'Promocional'];
 const STOCKS = ['disponible' => 'Disponible', 'sin_stock' => 'Sin stock', 'sin_dato' => 'Sin dato'];
 
@@ -53,6 +53,7 @@ function csrf_verificar(): void {
     }
 }
 function usuario_actual(): ?array {
+    if (defined('USKU_AUTOMATICO')) return null;
     iniciar_sesion();
     if (empty($_SESSION['uid'])) return null;
     static $u = null;
@@ -78,7 +79,7 @@ function registrar(string $entidad, string $id, string $accion, string $motivo, 
     $u = usuario_actual();
     $st = db()->prepare('INSERT INTO historial (usuario_id, usuario_nombre, entidad, entidad_id, accion, motivo, antes, despues, fecha) VALUES (?,?,?,?,?,?,?,?,?)');
     $st->execute([
-        $u['id'] ?? null, $u['nombre'] ?? 'Instalador', $entidad, $id, $accion, $motivo,
+        $u['id'] ?? null, $u['nombre'] ?? (defined('USKU_AUTOMATICO') ? 'Automático' : 'Instalador'), $entidad, $id, $accion, $motivo,
         $antes === null ? null : json_encode($antes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT),
         $despues === null ? null : json_encode($despues, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT),
         ahora(),
@@ -198,7 +199,7 @@ function observaciones_js(array $ids): array {
     $para = [];
     foreach ($pdo->query("SELECT op.oferta_id, op.producto_id FROM oferta_productos op JOIN productos p ON p.id = op.producto_id AND p.activo = 1 WHERE op.oferta_id IN ($oin) ORDER BY op.producto_id") as $r) $para[$r['oferta_id']][] = $r['producto_id'];
     $precios = [];
-    $sql = "SELECT pr.* FROM precios pr JOIN ofertas o ON o.id = pr.oferta_id AND o.identidad = 'mismo_ean'
+    $sql = "SELECT pr.* FROM precios pr JOIN ofertas o ON o.id = pr.oferta_id AND o.identidad IN ('mismo_ean', 'revisada', 'automatica')
             JOIN (SELECT oferta_id, producto_id, MAX(capturado) m FROM precios WHERE oferta_id IN ($oin) GROUP BY oferta_id, producto_id) ult
               ON ult.oferta_id = pr.oferta_id AND ult.producto_id = pr.producto_id AND ult.m = pr.capturado
             ORDER BY pr.id DESC";
@@ -214,8 +215,7 @@ function observaciones_js(array $ids): array {
         $ps = [];
         foreach ($para[$o['id']] as $pid) if (isset($precios[$o['id'] . '|' . $pid])) $ps[] = $precios[$o['id'] . '|' . $pid];
         $out[] = ['id' => (int)$o['id'], 'tienda' => $o['tienda'], 'grupo' => $o['grupo'], 'para' => $para[$o['id']],
-            // El sitio solo compara con código: lo que confirmó una persona sin código se muestra como candidato
-            'identidad' => $o['identidad'] === 'revisada' ? 'candidato' : $o['identidad'],
+            'identidad' => $o['identidad'],
             'ean' => $o['ean'] ?: null, 'titulo' => $o['titulo'], 'url' => $o['url'], 'nota' => $o['nota'] ?: null, 'precios' => $ps];
     }
     return $out;

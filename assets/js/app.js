@@ -98,6 +98,7 @@
     catch (e) { if (yo === turno) main.innerHTML = `<p class="u-state" data-error role="alert">${SIN_RED}</p>`; return false; }
     return yo === turno;
   }
+  const UNIDAS = { mismo_ean: 'Mismo EAN', revisada: 'Revisada, sin código', automatica: 'Automática, sin código' };
   const VERIF = { documentado: ['exact', 'Código documentado'], candidato: ['review', 'Por confirmar'], sin_verificar: ['', 'Sin verificar'] };
   function tarjeta(p) {
     const v = VERIF[p.estadoEan] || ['', 'Sin código'];
@@ -297,9 +298,11 @@
     if (!p) return vista404();
     const ofs = U.ofertasDe(p.id);
     const mismo = ofs.filter(o => o.identidad === 'mismo_ean');
+    const unidas = ofs.filter(o => UNIDAS[o.identidad]);
     const herm = hermanos(p);
     let bloque;
     if (mismo.length >= 2) bloque = ['Dos tiendas con el mismo código', herm.length ? `La caja ${herm.map(h => h.envase).join(', ')} contiene el mismo volumen, pero tiene otro código. Comparamos sus ofertas por separado.` : 'Ambas fichas declaran los mismos 13 dígitos.'];
+    else if (unidas.length) bloque = [unidas.length > 1 ? unidas.length + ' tiendas con este producto' : 'Una tienda con este producto', unidas.some(o => o.identidad === 'mismo_ean') ? 'Al menos una declara el mismo código de barras.' : 'Coinciden marca, nombre y medida. Las tiendas no publican el código de barras: revísalo en la caja.'];
     else if (ofs.length) bloque = ['Ofertas por confirmar', 'Hay ' + ofs.length + ' ficha' + (ofs.length > 1 ? 's' : '') + ' de tienda candidata' + (ofs.length > 1 ? 's' : '') + ', sin código de barras que confirme la presentación.'];
     else bloque = ['Sin ofertas confirmadas', 'El piloto aún no vincula una tienda a esta presentación.' + (herm.length ? ` La caja ${herm.map(h => h.envase).join(', ')} tiene un EAN distinto.` : '')];
     const eanRow = p.ean
@@ -345,7 +348,7 @@
 
   function precioCelda(o, p) {
     const pr = (o.precios || []).find(x => x.producto === p.id);
-    if (o.identidad !== 'mismo_ean') return '<span class="muted">Identidad sin confirmar</span>';
+    if (!UNIDAS[o.identidad]) return '<span class="muted">Identidad sin confirmar</span>';
     if (!pr) return '<span class="muted">Sin verificar</span>';
     const stock = { disponible: 'Disponible', sin_stock: 'Sin stock', sin_dato: 'Stock sin dato' }[pr.stock] || pr.stock;
     return `<b class="price">${clp(pr.precio)}</b>${pr.tipo === 'promocional' ? ' ' + chip('review', 'Promoción') : ''}<span class="note">${esc(stock)} · ${esc(pr.comuna)} · ${esc(fechaCorta(pr.capturado))} · <a href="${esc(pr.fuente)}" target="_blank" rel="noopener">fuente</a>${pr.despacho ? ' · ' + esc(pr.despacho) : ''}</span>`;
@@ -357,7 +360,7 @@
       <thead><tr><th scope="col">Tienda</th><th scope="col">Identidad</th><th scope="col">Precio y stock</th><th scope="col">Fuente</th></tr></thead>
       <tbody>${ofs.map(o => `<tr>
         <td class="name">${esc(o.tienda)}${o.nota ? `<span class="note">${esc(o.nota)}</span>` : ''}</td>
-        <td data-th="Identidad">${o.identidad === 'mismo_ean' ? `<span class="ok">${CHECK} Mismo EAN</span>` : chip('review', 'Candidato sin código')}</td>
+        <td data-th="Identidad">${o.identidad === 'mismo_ean' ? `<span class="ok">${CHECK} Mismo EAN</span>` : UNIDAS[o.identidad] ? chip('', UNIDAS[o.identidad]) : chip('review', 'Candidato sin código')}</td>
         <td data-th="Precio y stock">${precioCelda(o, p)}</td>
         <td data-th="Fuente"><a class="link" href="${esc(o.url)}" target="_blank" rel="noopener">Abrir ficha ${EXT}</a></td>
       </tr>`).join('')}</tbody></table>`;
@@ -383,7 +386,7 @@
     ps.forEach(x => U.ofertasDe(x.id).filter(o => o.identidad === 'ambigua').forEach(o => { if (!amb.includes(o)) amb.push(o); }));
     amb.forEach(o => cards.push(`<a class="side-card" href="${esc(o.url)}" target="_blank" rel="noopener"><span class="card-label">Envase por confirmar</span><span class="go" aria-hidden="true">↗</span><h3>${esc(o.tienda)}</h3><p>${esc(o.nota)}</p></a>`));
     if (cards.length) html += `<div class="side-cards">${cards.join('')}</div>`;
-    html += `<p class="muted">Cada precio muestra su fecha, comuna y fuente. Para comparar el costo total se necesitan precios vigentes y despacho a la misma comuna. Las tiendas sin identidad confirmada no se comparan.</p>`;
+    html += `<p class="muted">Cada precio muestra su fecha, comuna y fuente. Para comparar el costo total se necesitan precios vigentes y despacho a la misma comuna. Las tiendas sin identidad confirmada no se comparan. «Automática, sin código» significa que coinciden marca, nombre y medida.</p>`;
     main.innerHTML = html;
   }
 

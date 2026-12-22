@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 const RUBROS = ['Lácteos y huevos', 'Despensa', 'Desayuno y café', 'Dulces y snacks', 'Bebidas', 'Vinos, cervezas y licores', 'Panadería',
     'Carnes y embutidos', 'Pescados y mariscos', 'Frutas y verduras', 'Congelados', 'Suplementos', 'Bebé', 'Cuidado personal', 'Limpieza y hogar', 'Farmacia', 'Mascotas', 'Electrónica y tecnología', 'Por clasificar'];
-const ORIGENES = ['manual' => 'Revisado en el panel', 'abierto' => 'Base abierta, sin verificar', 'csv' => 'Carga masiva, sin verificar'];
+const ORIGENES = ['manual' => 'Revisado en el panel', 'abierto' => 'Base abierta, sin verificar', 'csv' => 'Carga masiva, sin verificar', 'tienda' => 'Leído de una tienda, sin verificar'];
 const POR_PAGINA = 24;
 const TANDA = 400;
 
@@ -89,7 +89,7 @@ function buscar_productos(array $f, int $pagina = 1, int $por = POR_PAGINA, arra
     $total = (int)$st->fetchColumn();
     if (!$total) return [0, []];
     $desde = max(0, $pagina - 1) * $por;
-    $st = db()->prepare("SELECT p.*, (SELECT COUNT(*) FROM oferta_productos op JOIN ofertas o ON o.id = op.oferta_id WHERE op.producto_id = p.id AND o.identidad = 'mismo_ean') AS confirmadas
+    $st = db()->prepare("SELECT p.*, (SELECT COUNT(*) FROM oferta_productos op JOIN ofertas o ON o.id = op.oferta_id WHERE op.producto_id = p.id AND o.identidad IN ('mismo_ean', 'revisada', 'automatica')) AS confirmadas
         FROM productos p WHERE $where ORDER BY $orden LIMIT $por OFFSET $desde");
     $st->execute(array_merge($a, $ordenArgs));
     return [$total, $st->fetchAll()];

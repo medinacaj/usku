@@ -8,7 +8,7 @@ $st = db()->prepare('SELECT o.*, GROUP_CONCAT(op.producto_id ORDER BY op.product
   FROM ofertas o LEFT JOIN oferta_productos op ON op.oferta_id = o.id WHERE o.tienda LIKE ? OR o.titulo LIKE ? OR o.ean LIKE ? GROUP BY o.id ORDER BY o.tienda, o.id LIMIT 200');
 $st->execute(array_fill(0, 3, '%' . $q . '%'));
 $rows = $st->fetchAll();
-$chip = ['mismo_ean' => ['exact', 'Mismo EAN'], 'candidato' => ['review', 'Candidato'], 'ambigua' => ['other', 'Ambigua'], 'revisada' => ['exact', 'Revisada'], 'pendiente' => ['review', 'En revisión'], 'rechazada' => ['other', 'Sin ficha']];
+$chip = ['mismo_ean' => ['exact', 'Mismo EAN'], 'candidato' => ['review', 'Candidato'], 'automatica' => ['exact', 'Automática'], 'ambigua' => ['other', 'Ambigua'], 'revisada' => ['exact', 'Revisada'], 'pendiente' => ['review', 'En revisión'], 'rechazada' => ['other', 'Sin ficha']];
 cabecera('Tiendas', $u, 'tiendas');
 ?>
 <div class="head"><h1>Tiendas</h1><a class="u-btn" href="tienda.php">Agregar ficha de tienda</a></div>
