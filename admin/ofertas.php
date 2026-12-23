@@ -9,6 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $t = TIENDAS_AUTO[$k];
     if ($accion === 'activar' || $accion === 'pausar') {
         $on = $accion === 'activar' ? 1 : 0;
+        preparar_lecturas($pdo); // una tienda agregada en una actualización todavía no tiene fila
         $pdo->prepare('UPDATE tiendas_auto SET activa = ?, pausa = NULL, fallos = 0, error = NULL, politica = NULL WHERE clave = ?')->execute([$on, $k]);
         registrar('ofertas', $k, $accion, ($on ? 'Activar' : 'Pausar') . ' la lectura automática de ' . $t['nombre']);
         aviso($t['nombre'] . ($on ? ': lectura automática activada.' : ': lectura automática en pausa. Las ofertas ya leídas se conservan.'));
