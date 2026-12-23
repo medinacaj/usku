@@ -10,6 +10,7 @@ Identifica la presentación exacta de un producto envasado, explica qué coincid
 - **Catálogo grande:** `inc/catalogo.php` (búsqueda FULLTEXT y carga por tandas), `inc/migrar.php` (esquema; se aplica solo), `api/v1/catalogo.php` (consultas del sitio). La página solo lleva embebidas las fichas revisadas; el resto se pide al servidor.
 - **Base abierta:** `inc/catalogo/abierto.ndjson`, generada con `herramientas/construir_catalogo.py` desde las descargas oficiales de Open Food Facts (ODbL).
 - **Paquetes:** `herramientas/empaquetar.sh 0.7 CARPETA`. La actualización excluye el `.htaccess` de la raíz porque cPanel guarda ahí la clave de acceso al sitio.
+- **Actualización automática:** `cron/actualizar.php` instala en el hosting lo que se fusiona a `main`. Fusionar es publicar. Respalda, revisa el PHP, abre la versión nueva y, si falla, restaura la anterior (los cambios de base no se deshacen: deben solo agregar). Estado en `api/v1/version.php`; respaldo y registro en `~/.usku-actualizador/CARPETA`. Pruebas: `php tests/actualizar.php`.
 - **API:** `api/v1/productos.php?ean=…|id=…|q=…` (solo lectura).
 - **Motor de identidad:** `inc/identidad.php`; panel en `admin/publicaciones.php`. Ver «Identidad canónica».
 - **Pruebas de identidad:** `php tests/identidad.php` (con `USKU_DSN` revisa además 1.000 fichas del catálogo).
