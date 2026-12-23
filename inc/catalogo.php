@@ -78,9 +78,9 @@ function buscar_productos(array $f, int $pagina = 1, int $por = POR_PAGINA, arra
         list($sql, $args, $terminos) = condicion_busqueda($q);
         if (!$terminos) return [0, []];
         $w = array_merge($w, $sql); $a = array_merge($a, $args);
-        // Primero lo revisado; luego los nombres que empiezan con lo buscado; luego los más cortos
-        $orden = "(p.origen = 'manual') DESC, (p.categoria LIKE ? OR p.nombre LIKE ? OR p.marca LIKE ?) DESC, CHAR_LENGTH(p.busqueda), p.id";
-        $ordenArgs = array_fill(0, 3, $terminos[0] . '%');
+        // Primero los que empiezan con lo buscado; entre ellos, los que tienen precio reciente en más tiendas; luego lo revisado y los nombres más cortos
+        $orden = "(p.categoria LIKE ? OR p.nombre LIKE ? OR p.marca LIKE ?) DESC, (SELECT LEAST(COUNT(DISTINCT pr.oferta_id), 3) FROM precios pr WHERE pr.producto_id = p.id AND pr.capturado >= ?) DESC, (p.origen = 'manual') DESC, CHAR_LENGTH(p.busqueda), p.id";
+        $ordenArgs = array_merge(array_fill(0, 3, $terminos[0] . '%'), [date('Y-m-d H:i:s', time() - 3 * 86400)]);
     }
     foreach (['rubro', 'categoria', 'marca', 'origen'] as $c) if (($f[$c] ?? '') !== '') { $w[] = "p.$c = ?"; $a[] = $f[$c]; }
     $where = implode(' AND ', $w);

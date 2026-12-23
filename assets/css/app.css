@@ -303,5 +303,19 @@ main[data-vista=catalogo] .u-search .u-btn{min-height:46px;padding:8px 20px}
   .cat td.name{grid-column:1/-1}
   .cat td.num{text-align:left}
   .cat td.vacia{display:none}
-  .cat .u-chip{margin-left:0}
+  .cat .u-chip{margin-left:0;white-space:normal}
+  .cat .med{white-space:normal}
 }
+
+/* v0.10 · la ficha parte por el precio */
+.mejor{background:var(--usku-color-panel);border-radius:var(--usku-radius-card);padding:22px 26px 26px;margin:0 0 28px;display:grid;gap:8px;justify-items:start}
+.mejor h2{font-size:26px}
+.mejor-precio{font-size:clamp(18px,1.6vw,22px)}
+.mejor-precio b{font:700 clamp(38px,4.2vw,56px)/1.05 var(--usku-font-heading);letter-spacing:-.05em;margin-right:6px}
+.mejor .u-btn{margin-top:8px}
+.mejor .u-btn .ext{color:inherit}
+.donde{margin:44px 0 0}
+.donde h2{font-size:clamp(24px,2.4vw,30px);margin-bottom:18px}
+.donde table.t{margin-bottom:0}
+.precios td{padding-top:14px;padding-bottom:14px;font-size:17px}
+.precios td.name{font-size:20px}

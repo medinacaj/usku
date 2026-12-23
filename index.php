@@ -10,8 +10,8 @@ header('Content-Type: text/html; charset=utf-8');
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>USKU · ¿Es el mismo producto?</title>
-  <meta name="description" content="USKU identifica la presentación exacta de un producto, explica qué coincide y pide el dato que falta antes de comparar tiendas.">
+  <title>USKU · ¿Dónde está más barato?</title>
+  <meta name="description" content="Busca un producto y mira cuánto cuesta en cada tienda. USKU compara el mismo producto, no uno parecido.">
   <meta name="robots" content="noindex,nofollow">
   <meta name="usku-api" content="api/v1/productos.php">
   <meta name="theme-color" content="#F7F6F1">
@@ -19,8 +19,8 @@ header('Content-Type: text/html; charset=utf-8');
   <link rel="icon" href="assets/marca/USKU-Icono-32.png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/marca/USKU-Icono-180.png">
   <link rel="stylesheet" href="assets/ui/usku.css">
-  <link rel="stylesheet" href="assets/css/app.css?v=9">
-  <link rel="stylesheet" href="assets/css/guias.css?v=9">
+  <link rel="stylesheet" href="assets/css/app.css?v=10">
+  <link rel="stylesheet" href="assets/css/guias.css?v=10">
 </head>
 <body class="usku">
   <a class="skip" href="#main">Saltar al contenido</a>
@@ -52,7 +52,7 @@ header('Content-Type: text/html; charset=utf-8');
   <script>window.USKU_DATA = <?= $json ?>;</script>
   <script src="assets/js/engine.js?v=6"></script>
   <script src="assets/js/scanner.js?v=6"></script>
-  <script src="assets/js/guias.js?v=9"></script>
-  <script src="assets/js/app.js?v=9"></script>
+  <script src="assets/js/guias.js?v=10"></script>
+  <script src="assets/js/app.js?v=10"></script>
 </body>
 </html>
