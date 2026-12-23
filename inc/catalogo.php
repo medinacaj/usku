@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 const RUBROS = ['Lácteos y huevos', 'Despensa', 'Desayuno y café', 'Dulces y snacks', 'Bebidas', 'Vinos, cervezas y licores', 'Panadería',
-    'Carnes y embutidos', 'Pescados y mariscos', 'Frutas y verduras', 'Congelados', 'Suplementos', 'Bebé', 'Cuidado personal', 'Limpieza y hogar', 'Farmacia', 'Mascotas', 'Por clasificar'];
+    'Carnes y embutidos', 'Pescados y mariscos', 'Frutas y verduras', 'Congelados', 'Suplementos', 'Bebé', 'Cuidado personal', 'Limpieza y hogar', 'Farmacia', 'Mascotas', 'Electrónica y tecnología', 'Por clasificar'];
 const ORIGENES = ['manual' => 'Revisado en el panel', 'abierto' => 'Base abierta, sin verificar', 'csv' => 'Carga masiva, sin verificar'];
 const POR_PAGINA = 24;
 const TANDA = 400;
@@ -31,7 +31,7 @@ function normalizar_medidas(string $t): string {
 function texto_busqueda(array $p): string {
     $medida = !empty($p['contenido']) ? $p['contenido'] . ($p['unidad'] ?? '') : '';
     $lact = ($p['linea'] ?? '') === 'zerolacto' ? 'sin lactosa' : '';
-    $partes = [$p['marca'], $p['nombre'] ?? '', $p['categoria'], $p['variedad'] ?? '', $p['grasa'] ?? '', $p['linea'] ?? '', $lact, $p['sabor'] ?? '', $p['envase'] ?? '', $medida];
+    $partes = [$p['marca'], $p['nombre'] ?? '', $p['categoria'], $p['variedad'] ?? '', $p['grasa'] ?? '', $p['linea'] ?? '', $lact, $p['sabor'] ?? '', $p['envase'] ?? '', $p['modelo'] ?? '', compacto((string)($p['modelo'] ?? '')), $p['color'] ?? '', $p['capacidad'] ?? '', $medida];
     // El código va aparte: «7802… CL-LCH» se leería como centilitros
     $t = normalizar(normalizar_medidas(implode(' ', $partes))) . ' ' . normalizar(($p['ean'] ?? '') . ' ' . ($p['id'] ?? ''));
     return mb_substr(implode(' ', array_unique(explode(' ', $t))), 0, 500);
@@ -139,8 +139,8 @@ function fila_catalogo(array $r): array {
     if ($p['fuente'] === '') $p['fuente'] = (string)(parse_url($p['url'], PHP_URL_HOST) ?: 'Fuente');
     return [$p, null];
 }
-/* CSV de la persona a un archivo intermedio ya validado. Devuelve el resumen */
-function preparar_csv(string $ruta, string $destino): array {
+/* CSV de la persona a un archivo intermedio ya validado, una fila por línea. Devuelve el resumen */
+function preparar_archivo(string $ruta, string $destino, array $alias, array $obligatorias, callable $validar, callable $clave, string $repetido): array {
     $txt = (string)file_get_contents($ruta);
     $txt = (string)preg_replace('/^\xEF\xBB\xBF/', '', $txt);
     if (!mb_check_encoding($txt, 'UTF-8')) $txt = mb_convert_encoding($txt, 'UTF-8', 'Windows-1252');
@@ -148,25 +148,34 @@ function preparar_csv(string $ruta, string $destino): array {
     $primera = (string)fgets($in); rewind($in);
     $sep = substr_count($primera, ';') > substr_count($primera, ',') ? ';' : ',';
     $cab = array_map(function ($c) { return str_replace(' ', '_', normalizar((string)$c)); }, (array)fgetcsv($in, 0, $sep, '"', '\\'));
-    $alias = ['gtin' => 'ean', 'codigo_de_barras' => 'ean', 'producto' => 'nombre', 'titulo' => 'nombre', 'fuente_url' => 'url', 'enlace' => 'url', 'fuente_nombre' => 'fuente'];
     $cab = array_map(function ($c) use ($alias) { return $alias[$c] ?? $c; }, $cab);
-    $faltan = array_diff(['ean', 'marca', 'nombre', 'url'], $cab);
-    if ($faltan) return ['error' => 'Faltan columnas: ' . str_replace('url', 'fuente_url', implode(', ', $faltan)) . '. Descarga la plantilla.'];
+    $faltan = array_diff(array_keys($obligatorias), $cab);
+    if ($faltan) return ['error' => 'Faltan columnas: ' . implode(', ', array_map(function ($c) use ($obligatorias) { return $obligatorias[$c]; }, $faltan)) . '. Descarga la plantilla.'];
     $out = fopen($destino, 'w'); $res = ['validas' => 0, 'rechazadas' => 0, 'filas' => []]; $n = 1; $vistos = [];
     while (($c = fgetcsv($in, 0, $sep, '"', '\\')) !== false) {
         $n++;
         if ($c === [null] || trim(implode('', $c)) === '') continue;
         $r = [];
         foreach ($cab as $k => $h) $r[$h] = $c[$k] ?? '';
-        list($p, $err) = fila_catalogo($r);
-        if (!$err && isset($vistos[$p['ean']])) $err = 'El código se repite en el archivo (fila ' . $vistos[$p['ean']] . ').';
-        if ($err) { $res['rechazadas']++; if (count($res['filas']) < 50) $res['filas'][] = [$n, (string)($r['ean'] ?? '') . ' ' . (string)($r['nombre'] ?? ''), $err]; continue; }
-        $vistos[$p['ean']] = $n;
+        list($p, $err) = $validar($r);
+        if (!$err && isset($vistos[$clave($p)])) $err = $repetido . ' (fila ' . $vistos[$clave($p)] . ').';
+        if ($err) { $res['rechazadas']++; if (count($res['filas']) < 50) $res['filas'][] = [$n, trim((string)($r['ean'] ?? '') . ' ' . (string)($r['nombre'] ?? $r['titulo'] ?? '')), $err]; continue; }
+        $vistos[$clave($p)] = $n;
         fwrite($out, json_encode($p, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
         $res['validas']++;
     }
     fclose($out); fclose($in);
     return $res;
+}
+function preparar_csv(string $ruta, string $destino): array {
+    return preparar_archivo($ruta, $destino,
+        ['gtin' => 'ean', 'codigo_de_barras' => 'ean', 'producto' => 'nombre', 'titulo' => 'nombre', 'fuente_url' => 'url', 'enlace' => 'url', 'fuente_nombre' => 'fuente'],
+        ['ean' => 'ean', 'marca' => 'marca', 'nombre' => 'nombre', 'url' => 'fuente_url'], 'fila_catalogo', function ($p) { return $p['ean']; }, 'El código se repite en el archivo');
+}
+function preparar_publicaciones(string $ruta, string $destino): array {
+    return preparar_archivo($ruta, $destino,
+        ['gtin' => 'ean', 'codigo_de_barras' => 'ean', 'tienda' => 'comercio', 'nombre' => 'titulo', 'producto' => 'titulo', 'enlace' => 'url', 'fuente_url' => 'url', 'precio' => 'precio_clp', 'sku_comercio' => 'sku', 'fecha' => 'capturado'],
+        ['comercio' => 'comercio', 'titulo' => 'titulo', 'url' => 'url'], 'fila_publicacion', function ($p) { return mb_strtolower($p['comercio']) . '|' . ($p['sku'] ?: $p['url']); }, 'La publicación se repite en el archivo');
 }
 
 /* Carga una tanda desde la posición indicada. Repetirla no duplica nada.
@@ -211,6 +220,7 @@ function cargar_tanda(string $archivo, int $pos, string $origen): array {
                 ' ON DUPLICATE KEY UPDATE rubro=VALUES(rubro), categoria=VALUES(categoria), marca=VALUES(marca), nombre=VALUES(nombre), contenido=VALUES(contenido), unidad=VALUES(unidad), unidades=VALUES(unidades), origen=VALUES(origen), busqueda=VALUES(busqueda), actualizado=VALUES(actualizado)')->execute($pv);
             $pdo->prepare('DELETE FROM fuentes WHERE producto_id IN (' . implode(',', array_fill(0, $n, '?')) . ')')->execute($ids);
             $pdo->prepare('INSERT INTO fuentes (producto_id, nombre, url) VALUES ' . implode(',', array_fill(0, $n, '(?,?,?)')))->execute($fv);
+            asignar_canonicos($pdo, $ids);
             $pdo->commit();
         } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
     }

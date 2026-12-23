@@ -7,7 +7,7 @@ const ENVASES = ['Mid', 'Edge', 'Leaf'];
 const CATEGORIAS = ['leche' => 'Leche', 'aceite' => 'Aceite', 'arroz' => 'Arroz', 'pañales' => 'Pañales'];
 const UNIDADES_MEDIDA = ['ml' => 'ml (líquidos)', 'g' => 'g (sólidos)', 'un' => 'unidades (por ejemplo, pañales)'];
 const ESTADOS_EAN = ['documentado' => 'Documentado (ficha legible del fabricante)', 'candidato' => 'Candidato (falta confirmar con la etiqueta)'];
-const IDENTIDADES = ['mismo_ean' => 'Mismo EAN (identidad confirmada)', 'candidato' => 'Candidato (sin código que lo confirme)', 'ambigua' => 'Ambigua (puede ser más de una presentación)'];
+const IDENTIDADES = ['mismo_ean' => 'Mismo EAN (identidad confirmada)', 'revisada' => 'Revisada por una persona (sin código que lo confirme)', 'candidato' => 'Candidato (sin código que lo confirme)', 'ambigua' => 'Ambigua (puede ser más de una presentación)'];
 const TIPOS_PRECIO = ['normal' => 'Normal', 'promocional' => 'Promocional'];
 const STOCKS = ['disponible' => 'Disponible', 'sin_stock' => 'Sin stock', 'sin_dato' => 'Sin dato'];
 
@@ -85,6 +85,33 @@ function registrar(string $entidad, string $id, string $accion, string $motivo, 
     ]);
 }
 
+/* ---------- Precios ---------- */
+/* Valida una fila de precio. Devuelve [datos, error] */
+function validar_precio(array $r, array $oferta): array {
+    $precio = (int)preg_replace('/[^\d]/', '', (string)($r['precio_clp'] ?? ''));
+    $tipo = strtolower(trim((string)($r['tipo'] ?? 'normal'))) ?: 'normal';
+    $stock = strtolower(str_replace(' ', '_', trim((string)($r['stock'] ?? 'sin_dato')))) ?: 'sin_dato';
+    $comuna = trim((string)($r['comuna'] ?? ''));
+    $cap = trim(str_replace('T', ' ', (string)($r['capturado'] ?? '')));
+    $url = trim((string)($r['fuente_url'] ?? '')) ?: $oferta['url'];
+    $ts = strtotime($cap);
+    if ($precio < 1 || $precio > 10000000) return [null, 'Precio no válido.'];
+    if (!isset(TIPOS_PRECIO[$tipo])) return [null, 'Tipo debe ser normal o promocional.'];
+    if (!isset(STOCKS[$stock])) return [null, 'Stock debe ser disponible, sin_stock o sin_dato.'];
+    if ($comuna === '') return [null, 'Falta la comuna.'];
+    if ($cap === '' || $ts === false) return [null, 'Falta la fecha y hora de captura (AAAA-MM-DD HH:MM).'];
+    if ($ts > time() + 600) return [null, 'La fecha de captura está en el futuro.'];
+    if (!preg_match('#^https?://#i', $url)) return [null, 'La fuente debe ser un enlace http(s).'];
+    return [['oferta_id' => (int)$oferta['id'], 'producto_id' => $oferta['producto_id'], 'precio_clp' => $precio, 'tipo' => $tipo, 'stock' => $stock,
+             'comuna' => mb_substr($comuna, 0, 80), 'capturado' => date('Y-m-d H:i:s', $ts), 'fuente_url' => mb_substr($url, 0, 500),
+             'despacho' => trim((string)($r['despacho'] ?? '')) !== '' ? mb_substr(trim((string)$r['despacho']), 0, 255) : null], null];
+}
+function guardar_precio(array $d, array $u): int {
+    db()->prepare('INSERT INTO precios (oferta_id, producto_id, precio_clp, tipo, stock, comuna, capturado, fuente_url, despacho, usuario_id, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        ->execute([$d['oferta_id'], $d['producto_id'], $d['precio_clp'], $d['tipo'], $d['stock'], $d['comuna'], $d['capturado'], $d['fuente_url'], $d['despacho'], $u['id'], ahora()]);
+    return (int)db()->lastInsertId();
+}
+
 /* ---------- Lectura ---------- */
 function producto(string $id): ?array {
     $st = db()->prepare('SELECT * FROM productos WHERE id = ?');
@@ -115,6 +142,12 @@ function medida_producto(array $p): string {
     if ($c >= 1000) return str_replace('.', ',', (string)($c / 1000)) . ($u === 'g' ? ' kg' : ' L');
     return $c . ' ' . $u;
 }
+/* «WH-1000XM5 Negro 128GB»: lo que falte en el nombre y distingue la variante */
+function apellido_producto(array $p): string {
+    $n = compacto((string)($p['nombre'] ?? '')); $x = '';
+    foreach (['modelo', 'color', 'capacidad'] as $k) if (!empty($p[$k]) && strpos($n, compacto($p[$k])) === false) $x .= ' ' . $p[$k];
+    return $x;
+}
 function nombre_producto(array $p): string {
     if (es_leche($p)) {
         $n = 'Leche ' . $p['grasa'];
@@ -125,6 +158,7 @@ function nombre_producto(array $p): string {
         $n = mb_strtoupper(mb_substr($p['categoria'], 0, 1)) . mb_substr($p['categoria'], 1) . ($p['variedad'] ? ' ' . $p['variedad'] : '');
     }
     if (!empty($p['sabor'])) $n .= ' ' . $p['sabor'];
+    $n .= apellido_producto($p);
     $v = medida_producto($p);
     return $p['marca'] . ' · ' . $n . ' · ' . ((int)$p['unidades'] > 1 ? $p['unidades'] . ' × ' . $v : $v) . ($p['envase'] ? ' · ' . $p['envase'] : '');
 }
@@ -133,7 +167,7 @@ function nombre_producto(array $p): string {
 function producto_js(array $p, array $fuentes): array {
     $c = $p['contenido'] === null ? null : (int)$p['contenido'];
     return [
-        'id' => $p['id'], 'rubro' => $p['rubro'], 'categoria' => $p['categoria'], 'marca' => $p['marca'], 'nombre' => $p['nombre'] ?: null, 'variedad' => $p['variedad'] ?: null,
+        'id' => $p['id'], 'rubro' => $p['rubro'], 'categoria' => $p['categoria'], 'marca' => $p['marca'], 'nombre' => $p['nombre'] ? $p['nombre'] . apellido_producto($p) : null, 'variedad' => $p['variedad'] ?: null,
         'grasa' => $p['grasa'] ?: null, 'lactosa' => $p['lactosa'] === null ? null : (bool)$p['lactosa'], 'linea' => $p['linea'] ?: null,
         'sabor' => $p['sabor'] ?: null, 'unidades' => (int)$p['unidades'],
         'ml' => $p['unidad'] === 'ml' ? $c : null, 'g' => $p['unidad'] === 'g' ? $c : null, 'cuenta' => $p['unidad'] === 'un' ? $c : null,
@@ -179,7 +213,9 @@ function observaciones_js(array $ids): array {
         if (empty($para[$o['id']])) continue;
         $ps = [];
         foreach ($para[$o['id']] as $pid) if (isset($precios[$o['id'] . '|' . $pid])) $ps[] = $precios[$o['id'] . '|' . $pid];
-        $out[] = ['id' => (int)$o['id'], 'tienda' => $o['tienda'], 'grupo' => $o['grupo'], 'para' => $para[$o['id']], 'identidad' => $o['identidad'],
+        $out[] = ['id' => (int)$o['id'], 'tienda' => $o['tienda'], 'grupo' => $o['grupo'], 'para' => $para[$o['id']],
+            // El sitio solo compara con código: lo que confirmó una persona sin código se muestra como candidato
+            'identidad' => $o['identidad'] === 'revisada' ? 'candidato' : $o['identidad'],
             'ean' => $o['ean'] ?: null, 'titulo' => $o['titulo'], 'url' => $o['url'], 'nota' => $o['nota'] ?: null, 'precios' => $ps];
     }
     return $out;

@@ -3,7 +3,7 @@
    Se ejecuta solo la primera vez que alguien abre el sitio después de actualizar. */
 declare(strict_types=1);
 
-const ESQUEMA = 4;
+const ESQUEMA = 5;
 
 function esquema_actual(PDO $pdo): int {
     try {
@@ -23,19 +23,22 @@ function migrar(PDO $pdo): void {
     if ((int)$st->fetchColumn() !== 1) throw new RuntimeException('La base se está actualizando. Recarga en un minuto.');
     try {
         if (esquema_actual($pdo) < 4) migrar_4($pdo);
+        if (esquema_actual($pdo) < 5) migrar_5($pdo);
     } finally {
         $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([substr($candado, 0, 60)]);
     }
 }
 
+function esquema_tiene(PDO $pdo, string $tabla, string $que, string $nombre): bool {
+    $vista = $que === 'columna' ? 'COLUMNS' : 'STATISTICS';
+    $campo = $que === 'columna' ? 'COLUMN_NAME' : 'INDEX_NAME';
+    $st = $pdo->prepare("SELECT COUNT(*) FROM information_schema.$vista WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND $campo = ?");
+    $st->execute([$tabla, $nombre]);
+    return (int)$st->fetchColumn() > 0;
+}
+
 function migrar_4(PDO $pdo): void {
-    $tiene = function (string $tabla, string $que, string $nombre) use ($pdo): bool {
-        $vista = $que === 'columna' ? 'COLUMNS' : 'STATISTICS';
-        $campo = $que === 'columna' ? 'COLUMN_NAME' : 'INDEX_NAME';
-        $st = $pdo->prepare("SELECT COUNT(*) FROM information_schema.$vista WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND $campo = ?");
-        $st->execute([$tabla, $nombre]);
-        return (int)$st->fetchColumn() > 0;
-    };
+    $tiene = function (string $tabla, string $que, string $nombre) use ($pdo): bool { return esquema_tiene($pdo, $tabla, $que, $nombre); };
     $columnas = [
         'nombre' => 'VARCHAR(160) NULL AFTER marca',
         'rubro' => "VARCHAR(60) NOT NULL DEFAULT 'Por clasificar' AFTER id",
@@ -59,6 +62,33 @@ function migrar_4(PDO $pdo): void {
     }
     $pdo->exec("CREATE TABLE IF NOT EXISTS ajustes (clave VARCHAR(40) PRIMARY KEY, valor VARCHAR(500) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     guardar_ajuste($pdo, 'esquema', '4');
+}
+
+/* 0.5: ID canónico, variantes, comercios, publicaciones en revisión y registro de coincidencias */
+function migrar_5(PDO $pdo): void {
+    @set_time_limit(300);
+    $fin = ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+    $pdo->exec("CREATE TABLE IF NOT EXISTS canonicos (id CHAR(36) PRIMARY KEY, clave CHAR(40) NOT NULL UNIQUE, marca VARCHAR(80) NOT NULL, modelo VARCHAR(80) NULL, nombre VARCHAR(255) NOT NULL,
+        categoria VARCHAR(40) NOT NULL, descripcion TEXT NULL, creado DATETIME NOT NULL, actualizado DATETIME NOT NULL$fin");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS comercios (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, nombre VARCHAR(120) NOT NULL UNIQUE, dominio VARCHAR(255) NOT NULL DEFAULT '', grupo VARCHAR(120) NOT NULL,
+        activo TINYINT(1) NOT NULL DEFAULT 1, creado DATETIME NOT NULL$fin");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS coincidencias (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, oferta_id INT UNSIGNED NOT NULL, producto_id VARCHAR(20) NULL, canonico_id CHAR(36) NULL,
+        confianza DECIMAL(5,4) NOT NULL, metodo VARCHAR(30) NOT NULL, estado VARCHAR(20) NOT NULL, detalle TEXT NULL, usuario_nombre VARCHAR(120) NOT NULL, fecha DATETIME NOT NULL,
+        KEY k_oferta (oferta_id, id), CONSTRAINT fk_coin_oferta FOREIGN KEY (oferta_id) REFERENCES ofertas(id) ON DELETE CASCADE$fin");
+    $columnas = [
+        ['productos', 'modelo', 'VARCHAR(80) NULL'], ['productos', 'color', 'VARCHAR(40) NULL'], ['productos', 'capacidad', 'VARCHAR(20) NULL'],
+        ['productos', 'canonico_id', 'CHAR(36) NULL'], ['productos', 'variante_id', 'CHAR(36) NULL'],
+        ['ofertas', 'comercio_id', 'INT UNSIGNED NULL'], ['ofertas', 'sku_comercio', 'VARCHAR(100) NULL'], ['ofertas', 'marca', 'VARCHAR(80) NULL'], ['ofertas', 'precio_pendiente', 'TEXT NULL'],
+    ];
+    foreach ($columnas as $c) if (!esquema_tiene($pdo, $c[0], 'columna', $c[1])) $pdo->exec("ALTER TABLE {$c[0]} ADD COLUMN {$c[1]} {$c[2]}");
+    $indices = [
+        ['productos', 'k_canonico', 'INDEX k_canonico (canonico_id)'], ['productos', 'uq_variante', 'UNIQUE INDEX uq_variante (variante_id)'],
+        ['ofertas', 'k_comercio', 'INDEX k_comercio (comercio_id, sku_comercio)'], ['ofertas', 'k_url', 'INDEX k_url (url(180))'], ['ofertas', 'k_identidad', 'INDEX k_identidad (identidad)'],
+    ];
+    foreach ($indices as $i) if (!esquema_tiene($pdo, $i[0], 'índice', $i[1])) $pdo->exec("ALTER TABLE {$i[0]} ADD {$i[2]}");
+    completar_comercios($pdo);
+    asignar_canonicos($pdo);
+    guardar_ajuste($pdo, 'esquema', '5');
 }
 
 function guardar_ajuste(PDO $pdo, string $clave, string $valor): void {

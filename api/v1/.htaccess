@@ -1,0 +1,6 @@
+# Direcciones limpias para agentes. Si el hosting no tiene mod_rewrite, sirven las mismas con .php
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^resolve-product/?$ resolve-product.php [L,QSA]
+  RewriteRule ^canonical-products/([0-9a-fA-F-]{36})(/offers)?/?$ canonical-products.php?id=$1 [L,QSA]
+</IfModule>

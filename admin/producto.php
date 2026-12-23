@@ -24,7 +24,7 @@ $sugeridos = [];
 foreach (array_keys(CATEGORIAS) as $c) $sugeridos[$c] = siguiente_id($c);
 
 if ($nuevo) {
-    $p = ['id' => siguiente_id('leche'), 'categoria' => 'leche', 'variedad' => '', 'marca' => '', 'grasa' => 'entera', 'linea' => 'natural', 'nombre' => '', 'rubro' => 'Lácteos y huevos', 'sabor' => '', 'contenido' => 1000, 'unidad' => 'ml', 'unidades' => 1, 'envase' => '', 'envase_candidato' => '', 'ean' => '', 'estado_ean' => '', 'pack_tienda' => 0, 'activo' => 1, 'fuentes' => []];
+    $p = ['id' => siguiente_id('leche'), 'categoria' => 'leche', 'variedad' => '', 'marca' => '', 'grasa' => 'entera', 'linea' => 'natural', 'nombre' => '', 'rubro' => 'Lácteos y huevos', 'sabor' => '', 'modelo' => '', 'color' => '', 'capacidad' => '', 'contenido' => 1000, 'unidad' => 'ml', 'unidades' => 1, 'envase' => '', 'envase_candidato' => '', 'ean' => '', 'estado_ean' => '', 'pack_tienda' => 0, 'activo' => 1, 'fuentes' => []];
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -53,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'contenido' => (int)post('contenido'), 'unidad' => post('unidad', 'ml'), 'unidades' => (int)post('unidades', '1'),
         'envase' => post('envase'), 'envase_candidato' => post('envase_candidato'),
         'ean' => preg_replace('/\D/', '', post('ean')), 'estado_ean' => post('estado_ean'),
+        'modelo' => mb_substr(post('modelo'), 0, 80), 'color' => mb_substr(post('color'), 0, 40), 'capacidad' => mb_substr(post('capacidad'), 0, 20),
         'pack_tienda' => isset($_POST['pack_tienda']) ? 1 : 0,
     ];
     $fuentes = [];
@@ -91,16 +92,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errores) {
         $lact = $esLeche ? (in_array($n['linea'], ['sin lactosa', 'zerolacto'], true) ? 1 : 0) : null;
-        $vals = [$n['categoria'], $n['variedad'] ?: null, $n['marca'], $n['grasa'] ?: null, $n['linea'] ?: null, $lact, $n['sabor'] ?: null, $n['contenido'], $n['unidad'], $n['unidades'], $n['envase'] ?: null, $n['envase_candidato'] ?: null, $n['ean'] ?: null, $n['estado_ean'] ?: null, $n['pack_tienda'], ahora(), $n['nombre'] ?: null, $n['rubro'], 'manual', texto_busqueda($n)];
+        $vals = [$n['categoria'], $n['variedad'] ?: null, $n['marca'], $n['grasa'] ?: null, $n['linea'] ?: null, $lact, $n['sabor'] ?: null, $n['contenido'], $n['unidad'], $n['unidades'], $n['envase'] ?: null, $n['envase_candidato'] ?: null, $n['ean'] ?: null, $n['estado_ean'] ?: null, $n['pack_tienda'], ahora(), $n['nombre'] ?: null, $n['rubro'], 'manual', texto_busqueda($n), $n['modelo'] ?: null, $n['color'] ?: null, $n['capacidad'] ?: null];
         $pdo->beginTransaction();
         if ($nuevo) {
-            $pdo->prepare('INSERT INTO productos (categoria, variedad, marca, grasa, linea, lactosa, sabor, contenido, unidad, unidades, envase, envase_candidato, ean, estado_ean, pack_tienda, actualizado, nombre, rubro, origen, busqueda, id, activo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)')->execute(array_merge($vals, [$n['id']]));
+            $pdo->prepare('INSERT INTO productos (categoria, variedad, marca, grasa, linea, lactosa, sabor, contenido, unidad, unidades, envase, envase_candidato, ean, estado_ean, pack_tienda, actualizado, nombre, rubro, origen, busqueda, modelo, color, capacidad, id, activo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)')->execute(array_merge($vals, [$n['id']]));
         } else {
-            $pdo->prepare('UPDATE productos SET categoria=?, variedad=?, marca=?, grasa=?, linea=?, lactosa=?, sabor=?, contenido=?, unidad=?, unidades=?, envase=?, envase_candidato=?, ean=?, estado_ean=?, pack_tienda=?, actualizado=?, nombre=?, rubro=?, origen=?, busqueda=? WHERE id=?')->execute(array_merge($vals, [$n['id']]));
+            $pdo->prepare('UPDATE productos SET categoria=?, variedad=?, marca=?, grasa=?, linea=?, lactosa=?, sabor=?, contenido=?, unidad=?, unidades=?, envase=?, envase_candidato=?, ean=?, estado_ean=?, pack_tienda=?, actualizado=?, nombre=?, rubro=?, origen=?, busqueda=?, modelo=?, color=?, capacidad=? WHERE id=?')->execute(array_merge($vals, [$n['id']]));
             $pdo->prepare('DELETE FROM fuentes WHERE producto_id = ?')->execute([$n['id']]);
         }
         $if = $pdo->prepare('INSERT INTO fuentes (producto_id, nombre, url, orden) VALUES (?,?,?,?)');
         foreach ($fuentes as $i => $f) $if->execute([$n['id'], $f['nombre'], $f['url'], $i]);
+        asignar_canonicos($pdo, [$n['id']]);
         $antes = $nuevo ? null : array_diff_key($p, ['actualizado' => 1]);
         registrar('producto', $n['id'], $nuevo ? 'crear' : 'editar', $motivo, $antes, array_merge($n, ['fuentes' => $fuentes]));
         $pdo->commit();
@@ -120,7 +122,7 @@ cabecera($nuevo ? 'Nuevo producto' : $p['id'], $u, 'productos');
 ?>
 <p><a href="productos.php">← Productos</a></p>
 <h1><?= $nuevo ? 'Nuevo producto' : h($p['id']) ?></h1>
-<?php if (!$nuevo): ?><p class="lead"><?= h(nombre_producto($p)) ?><?= $p['activo'] ? '' : ' · <span class="u-chip">Desactivado</span>' ?> · <a href="../#/producto/<?= urlencode($p['id']) ?>" target="_blank" rel="noopener">Ver en el sitio ↗</a> · <a href="tienda.php?producto=<?= urlencode($p['id']) ?>">Agregar una tienda</a></p><?php endif; ?>
+<?php if (!$nuevo): ?><p class="lead"><?= h(nombre_producto($p)) ?><?= $p['activo'] ? '' : ' · <span class="u-chip">Desactivado</span>' ?> · <a href="../#/producto/<?= urlencode($p['id']) ?>" target="_blank" rel="noopener">Ver en el sitio ↗</a> · ID canónico <code><?= h($p['canonico_id']) ?></code> · <a href="tienda.php?producto=<?= urlencode($p['id']) ?>">Agregar una tienda</a></p><?php endif; ?>
 <?php if (($p['estado_ean'] ?? '') === 'sin_verificar'): ?><div class="note"><b>Producto de una carga masiva, sin verificar.</b> Si completas los datos con la etiqueta en la mano y eliges el estado del EAN, pasa a ser una ficha revisada y las próximas cargas no la cambian.</div><?php endif; ?>
 <?php if ($errores): ?><div class="alert" role="alert"><?php foreach ($errores as $e) echo '<p>' . h($e) . '</p>'; ?></div><?php endif; ?>
 
@@ -140,6 +142,9 @@ cabecera($nuevo ? 'Nuevo producto' : $p['id'], $u, 'productos');
     <label class="solo-otras">Nombre <input name="nombre" value="<?= h($p['nombre']) ?>" maxlength="160" placeholder="Ej.: Galletas de avena con chocolate"><small>Sin la marca ni el tamaño. Si lo dejas vacío, se arma con la categoría y la variedad.</small></label>
     <label class="solo-otras">Variedad <input name="variedad" value="<?= h($p['variedad']) ?>" maxlength="120" placeholder="Ej.: maravilla · grado 2 · talla G"><small>Lo que distingue esta presentación de otras de la misma marca.</small></label>
     <label>Sabor <input name="sabor" value="<?= h($p['sabor']) ?>" maxlength="60" placeholder="Vacío si es natural"></label>
+    <label class="solo-otras">Modelo <input name="modelo" value="<?= h($p['modelo']) ?>" maxlength="80" placeholder="Ej.: WH-1000XM5"><small>Para electrónica y similares. Con modelo, el nombre de la tienda puede variar y USKU igual lo reconoce.</small></label>
+    <label class="solo-otras">Color <input name="color" value="<?= h($p['color']) ?>" maxlength="40" placeholder="Solo si hay varios colores"></label>
+    <label class="solo-otras">Capacidad <input name="capacidad" value="<?= h($p['capacidad']) ?>" maxlength="20" placeholder="Ej.: 128GB"></label>
   </fieldset>
   <fieldset><legend>Presentación</legend>
     <label>Contenido por unidad <input name="contenido" type="number" min="1" value="<?= h($p['contenido']) ?>" required><small>1 L = 1000 ml · 1 kg = 1000 g · 200 cc = 200 ml</small></label>

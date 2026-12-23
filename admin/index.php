@@ -11,6 +11,7 @@ $c = [
     'sin_verificar' => $n("SELECT COUNT(*) FROM productos WHERE activo = 1 AND estado_ean = 'sin_verificar'"),
     'tiendas' => $n('SELECT COUNT(*) FROM ofertas'),
     'confirmadas' => $n("SELECT COUNT(*) FROM ofertas WHERE identidad = 'mismo_ean'"),
+    'por_revisar' => $n("SELECT COUNT(*) FROM ofertas WHERE identidad = 'pendiente'"),
     'precios' => $n('SELECT COUNT(*) FROM precios'),
     'precios_7d' => $n('SELECT COUNT(*) FROM precios WHERE capturado >= NOW() - INTERVAL 7 DAY'),
 ];
@@ -31,7 +32,8 @@ cabecera('Inicio', $u, 'index');
 
 <h2>Qué hacer ahora</h2>
 <ol class="todo">
-<?php if (!$c['sin_verificar']): ?>  <li><b>Amplía el catálogo.</b> Tienes miles de productos reales listos para cargar con un botón. <a href="importar.php">Ir a Carga masiva →</a></li>
+<?php if ($c['por_revisar']): ?>  <li><b>Revisa <?= $c['por_revisar'] ?> publicaciones.</b> USKU no pudo confirmar solo a qué producto corresponden. <a href="publicaciones.php#revision">Revisar →</a></li>
+<?php endif; ?><?php if (!$c['sin_verificar']): ?>  <li><b>Amplía el catálogo.</b> Tienes miles de productos reales listos para cargar con un botón. <a href="importar.php">Ir a Carga masiva →</a></li>
 <?php endif; ?>  <li><b>Confirma los EAN candidatos.</b> Mira la etiqueta física o la ficha vigente del fabricante y cambia el estado a «Documentado». <a href="productos.php?filtro=candidato">Ver candidatos →</a></li>
   <li><b>Carga precios verificados</b> de las tiendas con el mismo EAN, con fecha, comuna y enlace. <a href="precios.php">Cargar precios →</a></li>
   <li><b>Agrega tiendas</b> cuando encuentres una ficha que declare el mismo código. <a href="tienda.php">Nueva tienda →</a></li>

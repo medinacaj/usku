@@ -10,7 +10,7 @@ $o = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 header('Content-Type: application/json; charset=utf-8');
 header('Content-Disposition: attachment; filename="usku-respaldo-' . date('Y-m-d') . '.json"');
 echo '{"generado":' . json_encode(ahora()) . ',"por":' . json_encode($u['nombre'], $o);
-foreach (['productos', 'fuentes', 'ofertas', 'oferta_productos', 'precios', 'referencias_externas', 'ajustes', 'historial'] as $t) {
+foreach (['canonicos', 'comercios', 'productos', 'fuentes', 'ofertas', 'oferta_productos', 'precios', 'coincidencias', 'referencias_externas', 'ajustes', 'historial'] as $t) {
     echo ",\n\"$t\":[";
     $st = $pdo->query("SELECT * FROM $t");
     $sep = "\n";
