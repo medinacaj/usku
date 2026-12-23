@@ -256,3 +256,14 @@ body.scan-open{overflow:hidden}
 @media(max-width:600px){.opt:has(.opt-id){flex-direction:column;align-items:flex-start}.opt-id{flex-direction:row;align-items:center;flex-wrap:wrap}}
 #main:focus{outline:none}
 .ficha .art svg{max-height:100%}
+
+/* v0.8 · guías animadas */
+.lado{display:grid;gap:14px;align-content:start;justify-items:start}
+.lado .guia{margin:0;width:100%}
+.lado .u-panel{width:100%;max-width:none;min-height:0;margin-top:12px;gap:14px;padding:28px}
+.lado .u-panel>h3{font-size:clamp(24px,2.6vw,32px)}
+.detalle{border-top:1px solid var(--usku-color-line)}
+.detalle summary{cursor:pointer;font-weight:700;min-height:60px;display:flex;align-items:center;gap:10px}
+.detalle summary:before{content:"+";color:var(--usku-color-action);font-size:24px;width:18px}
+.detalle[open] summary:before{content:"−"}
+@media (max-width:600px){.home .u-panel{order:0}.lado{width:100%}}

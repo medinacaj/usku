@@ -112,6 +112,7 @@
     main.innerHTML = `
       ${crumb(['Catálogo', num(res.total) + ' productos'])}
       <h1 class="page-title">${f.q ? 'Resultados para <em>' + esc(f.q) + '</em>' : f.rubro ? `<em>${esc(f.rubro)}</em>` : 'Todo el <em>catálogo.</em>'}</h1>
+      ${f.q || f.rubro ? '' : guia('catalogo')}
       <form class="u-search" role="search" aria-label="Buscar en el catálogo">${LUPA}<input type="search" id="cq" autocomplete="off" aria-label="Nombre, marca o código" placeholder="Nombre, marca o código" value="${esc(f.q)}"><button class="u-btn" type="submit">Buscar ${ARROW}</button></form>
       <label class="rubro-sel">Rubro <select id="crub"><option value="">Todos</option>${res.rubros.map(r => `<option value="${esc(r.rubro)}"${r.rubro === f.rubro ? ' selected' : ''}>${esc(r.rubro)} (${num(r.total)})</option>`).join('')}</select></label>
       <div id="cats" class="chips"></div>
@@ -145,6 +146,10 @@
     return DATA.catalogo.filter(o => o.id !== p.id && U.clave(o) === U.clave(p));
   }
 
+  /* ---------- Guías animadas: para qué sirve cada sección (assets/js/guias.js) ---------- */
+  const guia = id => `<div data-guia="${id}" data-plegable></div>`;
+  const animar = () => { if (window.USKUGuias) window.USKUGuias.montar(main); };
+
   /* ---------- Vistas ---------- */
   function vistaInicio(params) {
     main.innerHTML = `
@@ -166,7 +171,11 @@
         <div class="results" id="results"></div>
         ${DATA.resumen && DATA.resumen.rubros.length > 1 ? `<div class="chips" aria-label="Rubros">${DATA.resumen.rubros.filter(r => r.rubro !== 'Por clasificar').map(r => `<a class="u-chip" href="${esc(irCatalogo({ rubro: r.rubro }))}">${esc(r.rubro)}</a>`).join('')}</div>` : ''}
       </div>
-      <aside class="u-panel" id="panel" aria-live="polite"></aside>
+      <div class="lado">
+        <div data-guia="buscar" class="guia--alta"></div>
+        <a class="link link--action" href="#/como-funciona">Ver para qué sirve cada sección ${ARROW}</a>
+        <aside class="u-panel" id="panel" aria-live="polite"></aside>
+      </div>
     </div>`;
     panelProyecto();
     const form = $('form', main), q = $('#q'), fb = $('#feedback');
@@ -193,8 +202,7 @@
       <div class="u-label">Proyecto USKU</div>
       <h3>Un idioma común<em>para el comercio.</em></h3>
       <p>USKU propone un estándar abierto y gratuito para reconocer el mismo producto en cualquier tienda del mundo.</p>
-      <a href="#socios" id="socios" aria-expanded="false" aria-controls="panel">Socios e inversionistas</a>
-      <picture><source media="(max-width:600px)" srcset="assets/marca/USKU-Motivo-Movil.svg"><img alt="" src="assets/marca/USKU-Motivo.svg"></picture>`;
+      <a href="#socios" id="socios" aria-expanded="false" aria-controls="panel">Socios e inversionistas</a>`;
     $('#socios').onclick = e => { e.preventDefault(); panelSocios(); };
     if (focusLink) $('#socios').focus();
   }
@@ -374,7 +382,7 @@
     const varios = ps.length > 1;
     const mismo = U.ofertasDe(p.id).filter(o => o.identidad === 'mismo_ean').length;
     const h1 = varios ? 'Cada caja, <em>por separado.</em>' : mismo >= 2 ? 'La misma caja, <em>dos tiendas.</em>' : 'Tiendas <em>observadas.</em>';
-    let html = `${crumb([p.marca, U.esLeche(p) ? (p.linea === 'natural' ? p.grasa : p.linea) : (p.variedad || p.categoria), U.medida(p)])}<h1 class="page-title">${h1}</h1>`;
+    let html = `${crumb([p.marca, U.esLeche(p) ? (p.linea === 'natural' ? p.grasa : p.linea) : (p.variedad || p.categoria), U.medida(p)])}<h1 class="page-title">${h1}</h1>${guia('tiendas')}`;
     ps.forEach(x => {
       html += `<div class="subhead"><div class="pres"><b>${esc(x.envase ? U.envaseTexto(x) : U.nombre(x))}</b><span>${x.ean ? 'EAN ' + esc(x.ean) : esc(x.id)}</span></div><span class="u-label">Precios con fecha y fuente</span></div>`;
       html += tablaTiendas(x);
@@ -388,12 +396,14 @@
     if (cards.length) html += `<div class="side-cards">${cards.join('')}</div>`;
     html += `<p class="muted">Cada precio muestra su fecha, comuna y fuente. Para comparar el costo total se necesitan precios vigentes y despacho a la misma comuna. Las tiendas sin identidad confirmada no se comparan. «Automática, sin código» significa que coinciden marca, nombre y medida.</p>`;
     main.innerHTML = html;
+    animar();
   }
 
   function vistaEmpresas() {
     main.innerHTML = `
       ${crumb(['Empresas', 'Espacio privado'])}
       <h1 class="page-title">Revisión de <em>catálogo.</em></h1>
+      ${guia('empresas')}
       <div class="batch">
         <div>
           <label for="csv">Lote CSV (codigo_local, titulo, envase_declarado, ean)</label>
@@ -468,6 +478,7 @@
     main.innerHTML = `
       ${crumb(['Desarrolladores', 'API de solo consulta'])}
       <h1 class="page-title">Respuestas con <em>evidencia.</em></h1>
+      ${guia('desarrolladores')}
       <div class="dev">
         <div class="code">
           <form id="api" aria-label="Probar la API de ejemplo"><span class="verb">GET</span><label class="visually-hidden" for="req">Ruta de la consulta</label><input id="req" value="${inicial}" spellcheck="false" autocomplete="off"><button>Enviar</button></form>
@@ -522,9 +533,12 @@
 
   function vistaComo() {
     main.innerHTML = `
-      ${crumb(['Arquitectura propuesta', 'Piloto Chile'])}
+      ${crumb(['Guía animada', 'Piloto Chile'])}
       <h1 class="page-title">Cómo funciona <em>USKU</em></h1>
-      <p class="lead" style="margin:-12px 0 40px">Cada presentación tiene una ficha que se puede consultar, compartir y verificar.</p>
+      <div data-guia="circuito"></div>
+      <h2 class="group-title">Para qué sirve cada sección</h2>
+      <div class="g-galeria">${['buscar', 'catalogo', 'tiendas', 'empresas', 'desarrolladores'].map(id => `<div data-guia="${id}" data-modulo data-nivel="h3"></div>`).join('')}</div>
+      <details class="detalle"><summary>Ver el detalle técnico y el estado del piloto</summary>
       <div class="map">
         <section><div class="num"><span>01</span><span>Público</span></div><h2>Buscar y comparar</h2><dl><dt><a href="#/">/buscar</a></dt><dd>Nombre, enlace o código.</dd><dt><a href="#/producto/CL-LCH-008">/producto/{usku}</a></dt><dd>Envase, EAN y evidencia.</dd><dt><a href="#/tiendas/CL-LCH-008">/ofertas</a></dt><dd>Tiendas y condiciones.</dd></dl></section>
         <section><div class="num"><span>02</span><span>Empresas</span></div><h2>Revisar catálogos</h2><dl><dt><a href="#/empresas">/empresas</a></dt><dd>Servicio y acceso al panel.</dd><dt>/panel/lotes</dt><dd>Importación y revisión.</dd><dt>/panel/historial</dt><dd>Versiones y exportaciones.</dd></dl></section>
@@ -544,7 +558,7 @@
           <tr><td class="name">¿Supera al proceso actual?</td><td data-th="Evidencia">15 casos de desarrollo resueltos. Sin medición ciega.</td><td data-th="Qué falta">40 intentos sobre 20 pares nuevos y control por GTIN.</td></tr>
           <tr><td class="name">¿Se puede vender y repetir?</td><td data-th="Evidencia">Sin ventas acreditadas.</td><td data-th="Qué falta">Dos empresas pagan la segunda carga.</td></tr>
         </tbody>
-      </table>`;
+      </table></details>`;
   }
 
   function vista404() {
@@ -574,6 +588,7 @@
       case 'como-funciona': vistaComo(); break;
       default: vista404();
     }
+    animar();
     document.title = 'USKU · ' + (TITULOS[seg] || 'Página no encontrada');
     if (route.ready) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
     route.ready = true;
