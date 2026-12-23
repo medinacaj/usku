@@ -15,13 +15,14 @@ const SINONIMOS = [
     'gray' => 'gris', 'grey' => 'gris', 'silver' => 'plateado', 'plata' => 'plateado', 'plateada' => 'plateado', 'gold' => 'dorado', 'dorada' => 'dorado', 'pink' => 'rosado', 'rosa' => 'rosado', 'rosada' => 'rosado',
     'purple' => 'morado', 'morada' => 'morado', 'yellow' => 'amarillo', 'amarilla' => 'amarillo',
     'auricular' => 'audifono', 'headphone' => 'audifono', 'smartphone' => 'celular', 'deslactosada' => 'sinlactosa', 'deslactosado' => 'sinlactosa', 'descrem' => 'descremada',
+    'yoghurt' => 'yogurt', 'yogur' => 'yogurt', 'yoghourt' => 'yogurt', 'protein' => 'proteina', 'capuccino' => 'cappuccino', 'cappucino' => 'cappuccino',
     'descremado' => 'descremada', 'semidescremado' => 'semidescremada', 'refurbished' => 'reacondicionado', 'renewed' => 'reacondicionado', 'reacondicionada' => 'reacondicionado', 'usada' => 'usado',
 ];
 const COLORES = ['negro', 'blanco', 'azul', 'rojo', 'verde', 'gris', 'plateado', 'dorado', 'rosado', 'morado', 'amarillo', 'beige', 'celeste', 'naranjo'];
 // Palabras que cambian el producto aunque la marca y el modelo sean los mismos
 const GAMAS = ['pro', 'max', 'plus', 'ultra', 'mini', 'lite', 'se', 'fe', 'air'];
 const OTRO_ARTICULO = ['funda', 'carcasa', 'case', 'estuche', 'repuesto', 'cable', 'cargador', 'almohadilla', 'protector', 'lamina', 'correa', 'compatible', 'reacondicionado', 'usado', 'generico', 'replica'];
-const RELLENO = ['de', 'del', 'la', 'las', 'el', 'los', 'con', 'y', 'en', 'un', 'una', 'al', 'a', 'para', 'por', 'pack', 'caja', 'botella', 'bolsa', 'lata', 'frasco', 'envase', 'unidad', 'und', 'uht', 'larga', 'vida', 'tapa', 'formato', 'nuevo', 'oferta'];
+const RELLENO = ['de', 'del', 'la', 'las', 'el', 'los', 'con', 'y', 'en', 'un', 'una', 'al', 'a', 'para', 'por', 'pack', 'caja', 'botella', 'bolsa', 'lata', 'frasco', 'envase', 'unidad', 'und', 'uht', 'larga', 'vida', 'tapa', 'formato', 'nuevo', 'oferta', 'sabor'];
 
 function compacto(string $t): string { return str_replace(' ', '', normalizar($t)); }
 
@@ -62,6 +63,8 @@ function extraer(string $texto): array {
         if ($r['color'] === null && in_array($w, COLORES, true)) $r['color'] = $w;
         $r['nucleo'][$w] = $w;
     }
+    // Estos productos siempre vienen en pote: nombrarlo no los distingue
+    if (array_intersect(['yogurt', 'jalea', 'flan', 'postre'], $r['nucleo'])) unset($r['nucleo']['pote']);
     ksort($r['gama']); ksort($r['otro']); ksort($r['nucleo']);
     return $r;
 }

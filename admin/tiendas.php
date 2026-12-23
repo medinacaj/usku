@@ -12,7 +12,7 @@ $chip = ['mismo_ean' => ['exact', 'Mismo EAN'], 'candidato' => ['review', 'Candi
 cabecera('Tiendas', $u, 'tiendas');
 ?>
 <div class="head"><h1>Tiendas</h1><a class="u-btn" href="tienda.php">Agregar ficha de tienda</a></div>
-<p class="lead">Cada fila es una ficha de producto publicada por una tienda. Solo las fichas con <b>el mismo EAN</b> que el producto se comparan y pueden recibir precios.</p>
+<p class="lead">Cada fila es una ficha de producto publicada por una tienda. Se comparan las que tienen <b>el mismo código de barras</b>, las que calzan en marca, nombre y medida, y las que tú confirmaste.</p>
 <form class="filters" method="get"><input name="q" value="<?= h($q) ?>" placeholder="Buscar por tienda, título o EAN" aria-label="Buscar"><button class="u-btn u-btn--line">Buscar</button></form>
 <?php if (count($rows) === 200): ?><p class="muted">Se muestran las primeras 200 fichas. Usa el buscador para ver otras.</p><?php endif; ?>
 <table class="tbl">

@@ -1,6 +1,6 @@
 <?php
 /* USKU · lectura automática de ofertas.
-   Solo entran tiendas que publican una API de catálogo y permiten su uso automático (ai.txt y openapi.json de cada sitio).
+   Solo entran tiendas que permiten la lectura automática: lo dicen en su ai.txt, o su robots.txt no la excluye y sus términos no la prohíben.
    Si una tienda bloquea o cambia su política, la lectura se detiene: no se buscan rodeos. */
 declare(strict_types=1);
 
@@ -10,12 +10,16 @@ const TIENDAS_AUTO = [
     // Su API responde vacía (2026-12-22): se leen los datos estructurados (schema.org) de las páginas de categoría, que su robots.txt permite
     'santaisabel' => ['nombre' => 'Santa Isabel', 'grupo' => 'Cencosud', 'base' => 'https://www.santaisabel.cl', 'prefijo' => 'SI-', 'modo' => 'paginas',
         'ramas' => ['lacteos-huevos-y-congelados', 'despensa', 'chocolates-galletas-y-snacks', 'botilleria', 'quesos-y-fiambres', 'carnes-y-pescados', 'panaderia-y-pasteleria', 'frutas-y-verduras', 'comidas-preparadas', 'limpieza', 'cuidado-personal-y-bebe', 'mascotas']],
+    // Otro grupo (SMU) y con código de barras: es la tienda que ancla la identidad. No publica robots.txt ni ai.txt; sus términos no restringen la lectura (2026-12-22)
+    'unimarc' => ['nombre' => 'Unimarc', 'grupo' => 'SMU', 'base' => 'https://www.unimarc.cl', 'prefijo' => 'UN-', 'modo' => 'datos', 'politica' => 'robots',
+        'ramas' => ['lacteos-huevos-y-refrigerados', 'despensa', 'desayuno-y-dulces', 'bebidas-y-licores', 'limpieza', 'perfumeria', 'bebes-y-ninos', 'congelados', 'quesos-y-fiambres', 'carnes', 'panaderia-y-pasteleria', 'frutas-y-verduras', 'platos-preparados', 'mascotas']],
 ];
 /* Categoría de la tienda (sin tildes ni signos) → rubro de USKU */
 const RUBROS_AUTO = [
     'lacteos huevos y congelados' => 'Lácteos y huevos', 'despensa' => 'Despensa', 'chocolates galletas y snacks' => 'Dulces y snacks', 'licores bebidas y aguas' => 'Bebidas', 'botilleria' => 'Bebidas',
     'limpieza' => 'Limpieza y hogar', 'belleza y cuidado personal' => 'Cuidado personal', 'cuidado personal y bebe' => 'Cuidado personal', 'bebe y jugueteria' => 'Bebé', 'farmacia' => 'Farmacia',
     'quesos y fiambres' => 'Carnes y embutidos', 'carnes y pescados' => 'Carnes y embutidos', 'panaderia y pasteleria' => 'Panadería', 'frutas y verduras' => 'Frutas y verduras', 'mascotas' => 'Mascotas',
+    'lacteos huevos y refrigerados' => 'Lácteos y huevos', 'desayuno y dulces' => 'Dulces y snacks', 'bebidas y licores' => 'Bebidas', 'perfumeria' => 'Cuidado personal', 'bebes y ninos' => 'Bebé', 'congelados' => 'Congelados', 'carnes' => 'Carnes y embutidos',
 ];
 const TOPE_API = 10000;
 const HORAS_ENTRE_LECTURAS = 22;
@@ -45,6 +49,36 @@ function politica_permite(string $aiTxt): bool {
     }
     return (bool)preg_match('/^\s*scraping:\s*allow/im', $hay ? $general : $aiTxt);
 }
+/* Sin ai.txt vale la norma general de la web: lo que robots.txt no excluye, se puede leer. Sin robots.txt no hay exclusiones */
+function robots_permite(int $codigo, string $robots, string $ruta): bool {
+    if ($codigo === 404 || $codigo === 410) return true;
+    if ($codigo !== 200) return false;
+    $grupos = []; $agentes = []; $abierto = false;
+    foreach (preg_split('/\R/', $robots) ?: [] as $l) {
+        if (!preg_match('/^\s*(user-agent|allow|disallow)\s*:\s*([^#]*?)\s*(?:#.*)?$/i', $l, $m)) continue;
+        $k = strtolower($m[1]);
+        if ($k === 'user-agent') { if (!$abierto) $agentes = []; $agentes[] = strtolower($m[2]); $abierto = true; continue; }
+        $abierto = false;
+        if ($m[2] !== '') foreach ($agentes as $a) $grupos[$a][] = [$k === 'allow', $m[2]];
+    }
+    $mejor = -1; $ok = true;
+    foreach ($grupos['pricecomparisonbot'] ?? $grupos['*'] ?? [] as $r) {
+        $re = '#^' . str_replace(['\*', '\$'], ['.*', '$'], preg_quote($r[1], '#')) . '#';
+        if (preg_match($re, $ruta) && (strlen($r[1]) > $mejor || (strlen($r[1]) === $mejor && $r[0]))) { $mejor = strlen($r[1]); $ok = $r[0]; }
+    }
+    return $ok;
+}
+function tienda_autoriza(array $t): bool {
+    if (($t['politica'] ?? '') === 'robots') {
+        list($n, $b) = pedir_tienda($t['base'] . '/robots.txt');
+        if ($n !== 200 && $n !== 404 && $n !== 410) throw new TiendaNoDisponible("No se pudo leer el robots.txt de la tienda (código $n).");
+        foreach ($t['ramas'] as $r) if (!robots_permite($n, $b, '/category/' . $r . '?page=2')) return false;
+        return true;
+    }
+    list($n, $b) = pedir_tienda($t['base'] . '/ai.txt');
+    if ($n !== 200) throw new TiendaNoDisponible("No se pudo leer la política de uso de la tienda (código $n).");
+    return politica_permite($b);
+}
 function pedir_o_fallar(string $url, ?array $json = null): array {
     list($n, $b) = pedir_tienda($url, $json);
     if (in_array($n, [401, 403, 429], true)) throw new TiendaNoDisponible("La tienda rechazó la lectura (código $n).");
@@ -61,6 +95,14 @@ function leer_pagina(array $t, string $rama, int $pagina, string $coleccion): ar
         $limite = $rama === $t['ramas'][0] ? min($total, TOPE_API) : max(0, $total - TOPE_API + 100);
         if ($pagina === 1 && !$total && $rama === $t['ramas'][0]) throw new RuntimeException('La tienda respondió sin productos.');
         return ['productos' => $out, 'total' => $total, 'fin' => !$d['products'] || $desde + 100 >= $limite];
+    }
+    if ($t['modo'] === 'datos') {
+        list($n, $b) = pedir_o_fallar($t['base'] . '/category/' . $rama . ($pagina > 1 ? '?page=' . $pagina : ''));
+        $d = $n === 200 ? datos_pagina($b) : null;
+        if ($d === null) throw new RuntimeException("La página de la categoría no trae los productos esperados (código $n).");
+        $l = $d['availableProducts']; $total = (int)($d['resource'] ?? 0);
+        if (!$l && $pagina === 1) throw new RuntimeException('La categoría respondió sin productos.');
+        return ['productos' => array_values(array_filter(array_map('producto_datos', $l))), 'total' => $total, 'fin' => (!$l && empty($d['notAvailableProducts'])) || $pagina * 50 >= $total];
     }
     list($n, $b) = pedir_o_fallar($t['base'] . '/' . $rama . ($pagina > 1 ? '?page=' . $pagina : ''));
     if ($n === 404 && $pagina > 1) return ['productos' => [], 'total' => 0, 'fin' => true];
@@ -107,12 +149,33 @@ function producto_pagina($x, string $rama): ?array {
     return ['titulo' => $x['name'] ?? '', 'marca' => $x['brand']['name'] ?? '', 'url' => $x['url'] ?? '', 'precio' => $x['offers']['price'] ?? 0, 'lista' => $lista,
         'stock' => strpos($s, 'InStock') !== false ? true : (strpos($s, 'OutOfStock') !== false ? false : null), 'categorias' => [str_replace('-', ' ', $rama)]];
 }
+/* La página trae los mismos datos que muestra, en un bloque JSON */
+function datos_pagina(string $html): ?array {
+    $a = strpos($html, '<script id="__NEXT_DATA__"'); $i = $a === false ? false : strpos($html, '>', $a); $f = $i === false ? false : strpos($html, '</script>', $i);
+    if ($f === false) return null;
+    $d = json_decode(substr($html, $i + 1, $f - $i - 1), true);
+    foreach ((array)($d['props']['pageProps']['dehydratedState']['queries'] ?? []) as $q) if (is_array($q['state']['data']['availableProducts'] ?? null)) return $q['state']['data'];
+    return null;
+}
+function producto_datos($p): ?array {
+    if (!is_array($p) || ($p['measurementUnit'] ?? '') !== 'un' || (float)($p['unitMultiplier'] ?? 1) !== 1.0) return null;
+    $pesos = function ($x): int { return is_string($x) && preg_match('/^\$\s?(\d{1,3}(?:\.\d{3})*|\d+)$/', trim($x), $m) ? (int)str_replace('.', '', $m[1]) : 0; };
+    $d = (array)($p['priceDetail'] ?? []); $lista = $pesos($d['listPrice'] ?? ''); $precio = $lista; $rebaja = $pesos($d['discountPrice'] ?? '');
+    // Vale el precio que paga cualquiera por una unidad: no los de socios («Club»), ni con cierto medio de pago, ni «lleva 3»
+    $club = stripos((string)($d['promotionalTag']['text'] ?? ''), 'exclusivo .cl') === false && !empty($d['promotionalTag']['text']);
+    if ($rebaja && $rebaja < $lista && ($d['promotionType'] ?? '') === 'percentage' && !$club && empty($d['membership']) && empty($d['paymentMethod']) && empty($d['itemsRequiredForPromotion'])) $precio = $rebaja;
+    // Los códigos que empiezan en 2 son internos de cada tienda
+    $ean = (string)($p['ean'] ?? ''); if (!ean_valido($ean) || strlen($ean) < 8 || (strlen($ean) === 13 && $ean[0] === '2') || (strlen($ean) === 12 && $ean[0] === '2')) $ean = '';
+    return ['titulo' => $p['name'] ?? '', 'marca' => $p['brand'] ?? '', 'url' => $p['slug'] ?? '', 'precio' => $precio, 'lista' => $lista, 'ean' => $ean,
+        'stock' => isset($p['sellers'][0]['availableQuantity']) ? (int)$p['sellers'][0]['availableQuantity'] > 0 : null, 'categorias' => array_values(array_filter(explode('/', (string)($p['categories'][0] ?? '')), 'strlen'))];
+}
 function rubro_automatico(array $categorias, string $titulo): string {
     $rubro = 'Por clasificar';
     foreach ($categorias as $c) if (isset(RUBROS_AUTO[normalizar((string)$c)])) { $rubro = RUBROS_AUTO[normalizar((string)$c)]; break; }
     $n = ' ' . normalizar($titulo . ' ' . implode(' ', array_slice($categorias, 1))) . ' ';
     if ($rubro === 'Lácteos y huevos' && preg_match('/ (congelad\w*|helados?|nuggets?|hamburguesas?|hielo|apanad\w*) /', $n)) return 'Congelados';
     if ($rubro === 'Bebidas' && preg_match('/ (cervezas?|vinos?|pisco|ron|whisky|vodka|gin|espumantes?|champagne|sidra|tequila|licor|licores|destilados|cocteles|aperitivo) /', $n)) return 'Vinos, cervezas y licores';
+    if ($rubro === 'Dulces y snacks' && preg_match('/ (cafe|te|hierbas|cereales|avena|mermeladas?|endulzantes?) /', ' ' . normalizar((string)($categorias[1] ?? '')) . ' ')) return 'Desayuno y café';
     if ($rubro === 'Cuidado personal' && preg_match('/ (panales|panal|bebe) /', $n) && strpos($n, ' adulto') === false) return 'Bebé';
     return $rubro;
 }
@@ -126,7 +189,7 @@ function publicacion_de_tienda(array $x, array $t): ?array {
     if ($titulo === '' || !is_numeric($precio) || (float)$precio < 1 || preg_match('/\b(granel|aprox)\b/iu', $titulo)) return null;
     $cat = array_values(array_filter($x['categorias'], 'is_string')); $lista = is_numeric($s('lista')) ? (float)$s('lista') : 0;
     // El nombre en la dirección identifica la ficha en la tienda; se guarda abreviado
-    list($d, $err) = fila_publicacion(['comercio' => $t['nombre'], 'titulo' => $titulo, 'url' => $url, 'marca' => $s('marca'), 'sku' => substr(sha1($m[1]), 0, 12), 'ean' => '',
+    list($d, $err) = fila_publicacion(['comercio' => $t['nombre'], 'titulo' => $titulo, 'url' => $url, 'marca' => $s('marca'), 'sku' => substr(sha1($m[1]), 0, 12), 'ean' => $s('ean'),
         'precio_clp' => (string)(int)round((float)$precio), 'tipo' => $lista > (float)$precio ? 'promocional' : 'normal',
         'stock' => $x['stock'] === null ? 'sin_dato' : ($x['stock'] ? 'disponible' : 'sin_stock'), 'capturado' => ahora(), 'rubro' => rubro_automatico($cat, $titulo), 'categoria' => mb_strtolower($cat[1] ?? $cat[0] ?? '')]);
     return $err ? null : $d;
@@ -164,6 +227,32 @@ function ficha_de_tienda(PDO $pdo, array $d, string $id): array {
     asignar_canonicos($pdo, [$id]);
     return (array)producto($id);
 }
+/* ¿El título calza con la ficha, o con el nombre que le da otra tienda que declara su mismo código de barras? */
+function nombre_respaldado(PDO $pdo, array $d, array $p): bool {
+    $e = extraer($d['titulo']);
+    if (comparar($e, $p, $d['marca'])['variante'] === 'exacta') return true;
+    $s = $pdo->prepare("SELECT o.titulo nombre, COALESCE(NULLIF(o.marca, ''), ?) marca FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id WHERE op.producto_id = ? AND o.identidad = 'mismo_ean'"); $s->execute([$p['marca'], $p['id']]);
+    foreach ($s->fetchAll() as $x) if (comparar($e, $x, $d['marca'])['variante'] === 'exacta') return true;
+    return false;
+}
+/* Una tienda con código de barras nombra el producto igual que una ficha que otra tienda abrió sin código: es la misma, y sus ofertas pasan a la que tiene el código */
+function absorber_fichas(PDO $pdo, array $d, array $p): void {
+    $e = extraer($d['titulo']); $iguales = [];
+    foreach (candidatos_texto($pdo, $d['marca'] . ' ' . $d['titulo']) as $x) if ($x['id'] !== $p['id'] && $x['origen'] === 'tienda' && !$x['ean'] && comparar($e, $x, $d['marca'])['variante'] === 'exacta') $iguales[] = $x;
+    if (count($iguales) !== 1) return;
+    $f = $iguales[0]['id'];
+    $s = $pdo->prepare('SELECT o.id, o.comercio_id, o.identidad FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id WHERE op.producto_id = ?'); $s->execute([$f]); $mueve = $s->fetchAll();
+    $s->execute([$p['id']]); $ya = array_column($s->fetchAll(), 'comercio_id');
+    // Dos artículos de una misma tienda no pueden ser la misma ficha, y lo que decidió una persona no se mueve
+    foreach ($mueve as $o) if ($o['identidad'] !== 'automatica' || in_array($o['comercio_id'], $ya)) return;
+    foreach ($mueve as $o) {
+        $pdo->prepare('UPDATE precios SET producto_id = ? WHERE oferta_id = ?')->execute([$p['id'], $o['id']]);
+        $pdo->prepare('UPDATE oferta_productos SET producto_id = ? WHERE oferta_id = ?')->execute([$p['id'], $o['id']]);
+        registrar_coincidencia($pdo, (int)$o['id'], $p, CONFIANZA['reglas'], 'GTIN_TITLE', 'CONFIRMED', 'Otra tienda publica el mismo nombre, marca y medida con este código de barras.');
+    }
+    $pdo->prepare('DELETE FROM productos WHERE id = ?')->execute([$f]);
+    $pdo->prepare('DELETE FROM canonicos WHERE id = ? AND NOT EXISTS (SELECT 1 FROM productos WHERE canonico_id = canonicos.id)')->execute([$iguales[0]['canonico_id']]);
+}
 /* Decide sola a qué producto pertenece. Devuelve: precio | unida | ficha | omitida */
 function guardar_automatica(PDO $pdo, array $d, array $t): string {
     $com = comercio_id($pdo, $d['comercio'], $d['url'], $t['grupo']);
@@ -178,10 +267,13 @@ function guardar_automatica(PDO $pdo, array $d, array $t): string {
             if ($o['identidad'] === 'rechazada' || $o['identidad'] === 'ambigua') { $pdo->commit(); return 'omitida'; }
             if (count($ps) === 1 && $ps[0]['activo'] && in_array($o['identidad'], ['mismo_ean', 'revisada', 'automatica'], true)) $actual = $ps[0];
             // Las uniones hechas por nombre con el catálogo abierto se vuelven a comprobar en cada lectura
-            if ($actual && $o['identidad'] === 'automatica' && $actual['origen'] === 'abierto' && comparar(extraer($d['titulo']), $actual, $d['marca'])['variante'] !== 'exacta') $actual = null;
+            if ($actual && $o['identidad'] === 'automatica' && $actual['origen'] === 'abierto' && !nombre_respaldado($pdo, $d, $actual)) $actual = null;
+            // La tienda cambió el código de barras: hay que decidir de nuevo
+            if ($actual && $o['identidad'] !== 'revisada' && $d['ean'] !== '' && codigos_chocan($d['ean'], $actual['ean'])) $actual = null;
             if ($actual && ($o['titulo'] === $d['titulo'] || ($o['identidad'] !== 'automatica' && sin_contradiccion($d, $actual, 0.0)))) {
                 $pdo->prepare('UPDATE ofertas SET titulo = ?, url = ?, sku_comercio = ?, actualizado = ? WHERE id = ?')->execute([$d['titulo'], $d['url'], $d['sku'], ahora(), $id]);
                 anotar_precio($pdo, $id, $actual['id'], $d['precio']);
+                if ($d['ean'] !== '' && $actual['ean']) absorber_fichas($pdo, $d, $actual);
                 $pdo->commit(); return 'precio';
             }
             $pdo->prepare('UPDATE ofertas SET titulo = ?, url = ?, ean = ?, marca = ?, sku_comercio = ?, precio_pendiente = NULL, actualizado = ? WHERE id = ?')->execute([$d['titulo'], $d['url'], $d['ean'] ?: null, $d['marca'] ?: null, $d['sku'], ahora(), $id]);
@@ -217,7 +309,11 @@ function guardar_automatica(PDO $pdo, array $d, array $t): string {
             $p = ficha_de_tienda($pdo, $d, $t['prefijo'] . $d['sku']); $res = 'ficha';
             if (!$p['activo']) { $pdo->prepare("UPDATE ofertas SET identidad = 'rechazada' WHERE id = ?")->execute([$id]); $pdo->commit(); return 'omitida'; }
         }
+        if ($d['ean'] !== '' && !$p['ean'] && $p['origen'] === 'tienda' && !id_por_ean($d['ean'], false)) {
+            $pdo->prepare("UPDATE productos SET ean = ?, estado_ean = 'sin_verificar' WHERE id = ?")->execute([$d['ean'], $p['id']]); $p['ean'] = $d['ean'];
+        }
         vincular_oferta($pdo, $id, $p['id'], $ident);
+        if ($d['ean'] !== '' && $p['ean'] && in_array($p['ean'], variantes_ean($d['ean']), true)) absorber_fichas($pdo, $d, $p);
         anotar_precio($pdo, $id, $p['id'], $d['precio']);
         registrar_coincidencia($pdo, $id, $p, $conf, $met, 'CONFIRMED', $mot, $res === 'ficha' ? $r['candidatos'] : []);
         $pdo->commit();
@@ -261,9 +357,7 @@ function leer_ofertas(PDO $pdo, int $segundos, ?string $solo = null): array {
             $t = TIENDAS_AUTO[$l['tienda']];
             try {
                 if (!$l['politica'] || $l['politica'] < date('Y-m-d H:i:s', time() - 7 * 86400)) {
-                    list($n, $b) = pedir_tienda($t['base'] . '/ai.txt');
-                    if ($n !== 200) throw new TiendaNoDisponible("No se pudo leer la política de uso de la tienda (código $n).");
-                    if (!politica_permite($b)) {
+                    if (!tienda_autoriza($t)) {
                         $r['error'] = $t['nombre'] . ' ya no autoriza la lectura automática en su política de uso. Se desactivó.';
                         $pdo->prepare('UPDATE tiendas_auto SET activa = 0, error = ? WHERE clave = ?')->execute([$r['error'], $l['tienda']]);
                         continue;
