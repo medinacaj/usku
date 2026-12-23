@@ -192,7 +192,7 @@ function productos_js(array $filas): array {
     return array_map(function ($p) use ($fuentes) { return producto_js($p, $fuentes[$p['id']] ?? []); }, $filas);
 }
 /* Fichas de tienda de esos productos, con el último precio de las que tienen identidad confirmada */
-function observaciones_js(array $ids): array {
+function observaciones_js(array $ids, bool $conEvidencia = false): array {
     if (!$ids) return [];
     $pdo = db();
     $in = implode(',', array_fill(0, count($ids), '?'));
@@ -216,6 +216,8 @@ function observaciones_js(array $ids): array {
             'comuna' => $pr['comuna'], 'capturado' => $pr['capturado'], 'fuente' => $pr['fuente_url'], 'despacho' => $pr['despacho'],
             'vigente' => $pr['capturado'] >= date('Y-m-d H:i:s', time() - (int)$dias[$pr['oferta_id']] * 86400)];
     }
+    $fichas = [];
+    if ($conEvidencia) { $st = $pdo->prepare("SELECT * FROM productos WHERE id IN ($in)"); $st->execute($ids); $fichas = array_column($st->fetchAll(), null, 'id'); }
     $out = [];
     foreach ($ofertas as $o) {
         if (empty($para[$o['id']])) continue;
@@ -223,7 +225,8 @@ function observaciones_js(array $ids): array {
         foreach ($para[$o['id']] as $pid) if (isset($precios[$o['id'] . '|' . $pid])) $ps[] = $precios[$o['id'] . '|' . $pid];
         $out[] = ['id' => (int)$o['id'], 'tienda' => $o['tienda'], 'grupo' => $o['grupo'], 'para' => $para[$o['id']],
             'identidad' => $o['identidad'],
-            'ean' => $o['ean'] ?: null, 'titulo' => $o['titulo'], 'url' => $o['url'], 'nota' => $o['nota'] ?: null, 'precios' => $ps];
+            'ean' => $o['ean'] ?: null, 'titulo' => $o['titulo'], 'url' => $o['url'], 'nota' => $o['nota'] ?: null, 'precios' => $ps]
+            + ($conEvidencia && count($para[$o['id']]) === 1 && isset($fichas[$para[$o['id']][0]]) ? ['evidencia' => evidencia($o['titulo'], $fichas[$para[$o['id']][0]], (string)$o['marca'], (string)$o['ean'])] : []);
     }
     return $out;
 }

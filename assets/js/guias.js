@@ -34,8 +34,8 @@
   /* ---------- Guías: sirve (la idea), quien (quién la usa), pasos (texto) y dibujo ---------- */
   const G = {
     circuito: {
-      nombre: 'USKU completo', sirve: 'Reconocer el mismo producto en tiendas distintas', quien: 'El portal en 12 segundos',
-      pasos: ['Cada tienda publica el mismo producto con otro nombre', 'USKU reconoce que es el mismo', 'Personas, empresas y asistentes de IA usan esa respuesta'],
+      nombre: 'USKU completo', sirve: 'Reconocer el mismo producto en cualquier tienda', quien: 'El portal en 12 segundos',
+      pasos: ['Cada tienda publica el mismo producto con otro nombre', 'USKU confirma que es el mismo', 'Personas, empresas y asistentes de IA compran sin confundirse'],
       dibujo: () => g('90,60,1,.8|=|66,60,1,.62', tienda('', C.azul)) + g('90,140,1,.8|=|66,140,1,.62', tienda('', C.verde)) + g('90,220,1,.8|=|66,220,1,.62', tienda('', C.ambar)) +
         ['Leche A 1 L', 'LCHE A LT', 'A, 1000 ml'].map((s, i) => g(`230,${56 + i * 80},1,1|215,140,0,.3|=`, globo(136, s), '', i * 130)).join('') +
         g('370,140,.25,1|240,140,1,1.35|208,140,1,1.05', marca()) +
@@ -46,15 +46,15 @@
         g('300,140,0,.4|=|356,228,1,.78', robot, '', 560) + t2('300,140,0|=|392,232,1', 'IA')
     },
     buscar: {
-      nombre: 'Buscar', ruta: '#/', sirve: 'Saber qué producto es, exactamente', quien: 'Para quien compra',
-      pasos: ['Tienes un producto en la mano', 'Escribes su nombre o escaneas el código', 'USKU te dice cuál es y descarta los parecidos'],
-      dibujo: () => g('240,138,1,1.7|150,138,1,1.7|106,138,1,1.35', caja(C.verde)) +
-        g('240,196,0,1.3|150,196,1,1|150,196,0,.8', `<path d="M-52 -14V-30H-36M36 -30H52V-14M52 14V30H36M-36 30H-52V14" fill="none" stroke="${C.naranja}" stroke-width="5" stroke-linecap="round"/><path class="g-barrido" d="M-44 0H44" stroke="${C.naranja}" stroke-width="3"/>`) +
-        g('350,140,0,.7|346,140,1,1|346,80,0,.8', tarjeta(180, 54, `<circle cx="-66" cy="-2" r="8" fill="none" stroke="${C.tinta}" stroke-width="2.5"/><path d="M-60 5L-54 11" stroke="${C.tinta}" stroke-width="2.5" stroke-linecap="round"/>` + t(8, 6, 'leche sin lactosa', { t: 15, n: 1 })), '', 150) +
-        g('330,100,0,.7|=|322,92,1,1', tarjeta(250, 112, t(-104, -22, 'Marca A', { a: 'start', t: 21 }) + t(-104, 4, 'Leche sin lactosa', { a: 'start', n: 1 }) + t(-104, 30, '1 litro', { a: 'start', n: 1, c: C.gris }), C.verde), '', 200) +
-        g('420,50,0,.3|=|432,52,1,1.25', SI, '', 650) +
-        g('290,240,0,.4|=|262,212,.55,.78', caja(C.azul, 'A')) + g('360,240,0,.4|=|356,212,.55,.78', caja(C.ambar, 'B')) +
-        g('290,240,0,.3|=|286,176,1,.9', NO, '', 800) + g('360,240,0,.3|=|380,176,1,.9', NO, '', 950)
+      nombre: 'Buscar', ruta: '#/', sirve: 'Comprar en línea el producto correcto', quien: 'Para quien compra por internet',
+      pasos: ['Pegas el enlace o escribes el nombre', 'USKU confirma cuál es: marca, variante y medida', 'Ves dónde está el mismo y cuál solo se parece'],
+      dibujo: () => g('240,140,1,1|110,140,0,.6|=', ventana(300, 216, `<rect x="-88" y="-101" width="222" height="14" rx="7" fill="${C.panel}"/>` + t(14, -14, 'Leche A', { a: 'start', t: 21 }) + t(14, 12, 'entera 1 L', { a: 'start', n: 1 }) + `<g transform="translate(66 52)">${pill('Comprar', 104)}</g>`)) +
+        g('172,150,1,1.05|104,140,1,1.45|76,140,1,1.25', caja(C.verde)) + g('330,222,1,1|360,300,0,1|=', cursor) +
+        g('330,140,0,.7|326,140,1,1|380,140,0,.7', tarjeta(250, 184, ['Marca A', 'Entera', '1 litro'].map((x, i) => t(-60, -46 + i * 54, x, { a: 'start', t: 20 })).join('')), '', 200) +
+        [0, 1, 2].map(i => g(`236,${86 + i * 54},0,.3|236,${88 + i * 54},1,1|236,${86 + i * 54},0,.3`, SI, '', 500 + i * 260)).join('') +
+        [['Tienda 1', C.azul, C.verde], ['Tienda 2', C.accion, C.verde], ['Tienda 3', C.ambar, C.azul]].map((x, i) => { const y = 54 + i * 86, op = i === 2 ? .5 : 1;
+          return g(`260,${y},0,.5|=|212,${y},${op},.8`, tienda('', x[1]), '', 150 + i * 160) + g(`300,${y + 6},0|=|268,${y + 6},${op}`, t(0, 0, x[0], { a: 'start', t: 16 }), '', 200 + i * 160) +
+            g(`400,${y},0,.4|=|388,${y},${op},.62`, caja(x[2]), '', 250 + i * 160) + g(`440,${y},0,.3|=|436,${y},1,1`, i === 2 ? NO : SI, '', 700 + i * 200); }).join('')
     },
     catalogo: {
       nombre: 'Catálogo', ruta: '#/catalogo', sirve: 'Encontrar un producto cuando no tienes el código', quien: 'Para quien explora',
@@ -65,8 +65,8 @@
           g('330,150,0,.7|=|330,142,1,1', tarjeta(230, 170, t(-94, -44, 'Marca A', { a: 'start', t: 21 }) + t(-94, -16, 'Leche, 1 litro', { a: 'start', n: 1 }) + `<g transform="translate(-40 34)">${barras(108, 44)}</g>`), '', 250) + g('430,90,0,.3|=|432,70,1,1.1', SI, '', 700); }
     },
     tiendas: {
-      nombre: 'Comparar tiendas', ruta: '#/tiendas/CL-LCH-008', sirve: 'Comparar precios del mismo producto, no de uno parecido', quien: 'Para quien compra',
-      pasos: ['Tres tiendas dicen vender lo mismo', 'USKU deja fuera el que solo se parece', 'Comparas el precio entre los que sí son iguales'],
+      nombre: 'Comparar tiendas', ruta: '#/tiendas/CL-LCH-008', sirve: 'No confundir tu producto con uno parecido', quien: 'Para quien compra',
+      pasos: ['Tres tiendas dicen vender lo mismo', 'USKU deja fuera la que vende otro parecido', 'El precio se compara solo entre los iguales'],
       dibujo: () => g('90,70,1,1|=|140,70,1,1', tienda('Tienda 1', C.azul)) + g('240,70,1,1|=|330,70,1,1', tienda('Tienda 2', C.accion)) + g('390,70,1,1|390,70,.4,1|450,70,0,.7', tienda('Tienda 3', C.gris)) +
         g('90,206,1,1|=|140,206,1,1', caja(C.verde)) + g('240,206,1,1|=|330,206,1,1', caja(C.verde)) + g('390,206,1,1|390,206,.4,1|450,206,0,.7', caja(C.azul)) +
         g('90,150,0,.3|124,160,1,1|174,160,1,1', SI, '', 200) + g('240,150,0,.3|274,160,1,1|364,160,1,1', SI, '', 350) + g('390,150,0,.3|424,160,1,1|470,160,0,.6', NO, '', 500) +
@@ -88,7 +88,7 @@
         g('390,186,1,1.3|206,190,1,1.15|=', robot) + g('440,140,0,.6|394,184,1,1.2|394,190,1,1', marca()) +
         g('0,0,0|0,0,1|0,0,0', linea(254, 176, 336, 176, C.naranja, 1), 'g-flujo') + g('0,0,0|0,0,1|0,0,0', linea(336, 200, 254, 200, C.verde, 1), 'g-flujo', 500) +
         g('300,90,0,.6|300,92,1,1|300,60,0,.8', tarjeta(188, 52, `<g transform="translate(-48 0)">${barras(62, 28)}</g>` + t(38, 5, '¿cuál es?', { t: 15, n: 1 })), '', 250) +
-        g('200,90,0,.6|=|212,70,1,1', globo(292, ['Es esta. La venden 2 tiendas', 'y la Tienda 2 es más barata.']), '', 200) + g('350,40,0,.3|=|356,34,1,1.1', SI, '', 700)
+        g('200,90,0,.6|=|212,70,1,1', globo(292, ['Es esta. La venden 2 tiendas', 'y la Tienda 3 vende otra.']), '', 200) + g('350,40,0,.3|=|356,34,1,1.1', SI, '', 700)
     },
 
     /* Panel de administración */

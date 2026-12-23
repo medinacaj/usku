@@ -22,6 +22,8 @@ const COLORES = ['negro', 'blanco', 'azul', 'rojo', 'verde', 'gris', 'plateado',
 // Palabras que cambian el producto aunque la marca y el modelo sean los mismos
 const GAMAS = ['pro', 'max', 'plus', 'ultra', 'mini', 'lite', 'se', 'fe', 'air'];
 const OTRO_ARTICULO = ['funda', 'carcasa', 'case', 'estuche', 'repuesto', 'cable', 'cargador', 'almohadilla', 'protector', 'lamina', 'correa', 'compatible', 'reacondicionado', 'usado', 'generico', 'replica'];
+// Palabras excluyentes entre sí: si cada lado dice una distinta, son productos distintos
+const EXCLUYENTES = [['entera', 'semidescremada', 'descremada'], ['blanco', 'integral'], ['molido', 'grano', 'instantaneo'], ['liquido', 'polvo'], ['dulce', 'salado']];
 const RELLENO = ['de', 'del', 'la', 'las', 'el', 'los', 'con', 'y', 'en', 'un', 'una', 'al', 'a', 'para', 'por', 'pack', 'caja', 'botella', 'bolsa', 'lata', 'frasco', 'envase', 'unidad', 'und', 'uht', 'larga', 'vida', 'tapa', 'formato', 'nuevo', 'oferta', 'sabor', 'doypack', 'pouch', 'sobre'];
 
 function compacto(string $t): string { return str_replace(' ', '', normalizar($t)); }
@@ -190,12 +192,14 @@ function comparar(array $e, array $p, string $marcaDada = ''): array {
     if ($marcaDada !== '') $marca = (bool)array_intersect(partes_marca($marcaDada), partes_marca((string)$p['marca']));
     if (!$marca) foreach (partes_marca((string)$p['marca']) as $m) if (strpos($plano, " $m ") !== false) $marca = true;
     if ($marca === false) $dif[] = 'marca';
+    if ($marca === null) $falta[] = 'marca';
     $nucleo = sin_marca($e['nucleo'], (string)$p['marca']);
     // «Oikos» en una tienda es la marca y en otra va en el nombre, bajo «Danone»: se quita de los dos lados
     if ($marcaDada !== '') { $nucleo = sin_marca($nucleo, $marcaDada); $f['nucleo'] = sin_marca($f['nucleo'], $marcaDada); }
 
     if ($e['gama'] !== $f['gama']) $dif[] = 'versión (' . (implode(' ', $e['gama']) ?: 'sin apellido') . ' / ' . (implode(' ', $f['gama']) ?: 'sin apellido') . ')';
     if ($e['otro'] !== $f['otro']) $dif[] = 'tipo de artículo (' . implode(' ', array_merge(array_diff($e['otro'], $f['otro']), array_diff($f['otro'], $e['otro']))) . ')';
+    $excluyen = [];
     if ($f['modelo'] !== '') {
         // El modelo puede venir partido: «WH-1000XM5», «WH 1000 XM5»
         $w = explode(' ', $e['plano']); $esta = false;
@@ -207,7 +211,11 @@ function comparar(array $e, array $p, string $marcaDada = ''): array {
         foreach ([$e['color'], $f['color']] as $c) if ($c !== null) { unset($a[$c], $b[$c]); }
         unset($a[$f['envase']]);
         $mismoNombre = $a && $a == $b;
-        if (!$mismoNombre) $falta[] = 'que calce el nombre';
+        if (!$mismoNombre) {
+            $falta[] = 'que calce el nombre';
+            // «entera» y «descremada» no son un dato que falta: son dos productos
+            foreach (EXCLUYENTES as $grupo) { $x = array_intersect($grupo, $a); $y = array_intersect($grupo, $b); if ($x && $y && !array_intersect($x, $y)) $excluyen[] = [reset($x), reset($y)]; }
+        }
     }
     $familia = $marca === true && $mismoNombre && !$dif;
 
@@ -227,7 +235,8 @@ function comparar(array $e, array $p, string $marcaDada = ''): array {
     $u = count($nucleo + $f['nucleo']);
     $parecido = $u ? count(array_intersect_key($nucleo, $f['nucleo'])) / $u : 1.0; // la ficha y el título solo traen la marca
     if (!$marca) $parecido *= 0.5;
-    return ['familia' => $familia, 'variante' => $dif ? 'distinta' : ($familia && !$falta ? 'exacta' : 'incompleta'), 'parecido' => $parecido, 'diferencias' => $dif, 'faltan' => $falta];
+    return ['familia' => $familia, 'variante' => $dif ? 'distinta' : ($familia && !$falta ? 'exacta' : 'incompleta'), 'parecido' => $parecido, 'diferencias' => $dif, 'faltan' => $falta,
+        'marca' => $marca, 'mismo_nombre' => $mismoNombre, 'excluyen' => $excluyen, 'unidades' => $unT];
 }
 function candidatos_texto(PDO $pdo, string $texto): array {
     $n = normalizar(normalizar_medidas($texto));
@@ -239,7 +248,7 @@ function candidatos_texto(PDO $pdo, string $texto): array {
 }
 function limpiar_url(string $u): string { return rtrim((string)preg_replace('/#.*$/', '', trim($u)), '/'); }
 
-/* Resuelve una publicación o una consulta. Entrada: titulo, marca, ean, url (todas opcionales).
+/* Resuelve una publicación o una consulta. Entrada: titulo, marca, ean (todas opcionales). Los enlaces se leen antes, en inc/publicacion.php.
    nivel: variante (se sabe cuál es) | familia (se sabe el producto, falta tamaño/color) | dudoso | ninguno */
 function resolver(PDO $pdo, array $x): array {
     $r = ['nivel' => 'ninguno', 'producto' => null, 'canonico_id' => null, 'confianza' => 0.0, 'metodo' => null, 'motivo' => '', 'faltan' => [], 'candidatos' => [], 'conflicto' => false];
@@ -262,15 +271,6 @@ function resolver(PDO $pdo, array $x): array {
             return $r;
         }
     }
-    // Enlace que ya fue confirmado antes
-    if (!empty($x['url'])) {
-        $url = limpiar_url((string)$x['url']);
-        $st = $pdo->prepare("SELECT p.* FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id JOIN productos p ON p.id = op.producto_id AND p.activo = 1
-            WHERE o.url IN (?, ?) AND o.identidad IN ('mismo_ean', 'revisada', 'automatica') LIMIT 1");
-        $st->execute([$url, $url . '/']);
-        if ($p = $st->fetch()) return array_merge($r, ['nivel' => 'variante', 'producto' => $p, 'canonico_id' => $p['canonico_id'], 'metodo' => 'KNOWN_URL', 'confianza' => CONFIANZA['enlace'], 'motivo' => 'Enlace ya confirmado en USKU.']);
-        if ($titulo === '') { $ruta = urldecode((string)parse_url($url, PHP_URL_PATH)); $titulo = (string)preg_replace('#[/_\-]+#', ' ', $ruta); $e = extraer($titulo); }
-    }
     if (!$e) { $r['motivo'] = $ean !== '' ? 'Código sin ficha en el catálogo.' : 'Falta un título, un código o un enlace.'; return $r; }
 
     // Nivel 2: reglas de texto. Una sola diferencia de tamaño, color, versión o código impide unir
@@ -278,6 +278,7 @@ function resolver(PDO $pdo, array $x): array {
     foreach (candidatos_texto($pdo, $marca . ' ' . $titulo) as $p) {
         $c = comparar($e, $p, $marca);
         if ($ean !== '' && ean_valido($ean) && $p['ean']) { $c['diferencias'][] = 'código de barras'; $c['variante'] = 'distinta'; }
+        foreach ($c['excluyen'] as $x) { $c['diferencias'][] = 'variedad (' . $x[0] . ' / ' . $x[1] . ')'; $c['variante'] = 'distinta'; }
         if ($c['variante'] === 'exacta') $exactos[] = $p;
         if ($c['familia']) $familia[$p['canonico_id']][] = [$p, $c];
         $punt = $c['variante'] === 'exacta' ? CONFIANZA['reglas'] : ($c['variante'] === 'distinta' ? min(0.3, $c['parecido'] * 0.3) : ($c['familia'] ? CONFIANZA['familia'] : $c['parecido'] * CONFIANZA['tope_parecido']));

@@ -18,7 +18,8 @@ if ($g('ids') !== '' || $g('eans') !== '') {
     $st = db()->prepare("SELECT * FROM productos WHERE activo = 1 AND $campo IN (" . implode(',', array_fill(0, count($v), '?')) . ')');
     $st->execute($v);
     $filas = $st->fetchAll();
-    $salir(['productos' => productos_js($filas), 'observaciones' => observaciones_js(array_column($filas, 'id'))]);
+    // En una ficha se explica en qué se basa cada coincidencia; en listas largas no hace falta
+    $salir(['productos' => productos_js($filas), 'observaciones' => observaciones_js(array_column($filas, 'id'), count($filas) <= 10)]);
 }
 if ($g('parecidos') !== '') {
     $p = producto($g('parecidos'));

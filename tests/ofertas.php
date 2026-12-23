@@ -4,7 +4,7 @@
 declare(strict_types=1);
 define('USKU_ROOT', dirname(__DIR__)); define('USKU_AUTOMATICO', true);
 date_default_timezone_set('America/Santiago'); mb_internal_encoding('UTF-8');
-foreach (['helpers', 'catalogo', 'identidad', 'ofertas_auto', 'migrar'] as $f) require USKU_ROOT . "/inc/$f.php";
+foreach (['helpers', 'catalogo', 'identidad', 'publicacion', 'ofertas_auto', 'migrar'] as $f) require USKU_ROOT . "/inc/$f.php";
 function db(): PDO { static $p = null; return $p = $p ?? new PDO(getenv('USKU_DSN'), getenv('USKU_USER'), getenv('USKU_PASS'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false, PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '" . date('P') . "'"]); }
 $ok = 0; $mal = 0;
 function prueba(string $n, $esp, $real): void { global $ok, $mal; if ($esp === $real) $ok++; else { $mal++; echo "FALLA $n: esperaba " . json_encode($esp, JSON_UNESCAPED_UNICODE) . ', dio ' . json_encode($real, JSON_UNESCAPED_UNICODE) . "\n"; } }

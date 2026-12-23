@@ -1,6 +1,6 @@
-# USKU · ¿Es el mismo producto?
+# USKU · Compra en línea el producto correcto
 
-Identifica la presentación exacta de un producto envasado, explica qué coincide y compara solo tiendas con el mismo código de barras. Piloto Chile: 20 presentaciones de leche revisadas y una base abierta de 11.021 productos sin verificar.
+Parte de un solo producto (nombre, enlace o código de barras) y confirma cuál es, en qué se basa y en qué otras tiendas está exactamente el mismo. El precio es un dato más de cada tienda. Piloto Chile: 20 presentaciones de leche revisadas y una base abierta de 11.021 productos sin verificar.
 
 - **Stack:** PHP 7.4+ y MySQL/MariaDB, sin dependencias. Pensado para hosting compartido con cPanel.
 - **Instalación:** ver [GUIA-INSTALACION.md](GUIA-INSTALACION.md).
@@ -15,6 +15,14 @@ Identifica la presentación exacta de un producto envasado, explica qué coincid
 - **Motor de identidad:** `inc/identidad.php`; panel en `admin/publicaciones.php`. Ver «Identidad canónica».
 - **Pruebas de identidad:** `php tests/identidad.php` (con `USKU_DSN` revisa además 1.000 fichas del catálogo).
 - **Pruebas del motor:** `node tests/motor.js` (P01–P15, C01–C20, lote CSV y otras categorías con datos sintéticos).
+
+## Certeza de una publicación (0.11)
+
+- `inc/publicacion.php` responde si una publicación de internet es exactamente un producto. Vistas en `assets/js/verificar.js` (`#/publicacion?t=…&es=ID`). Pruebas: `php tests/publicacion.php`.
+- Lee la dirección que la persona ya tiene; **no visita la tienda**. Por eso sirve también con tiendas que no se leen (Lider, Tottus, Mercado Libre).
+- Orden: publicación ya leída (por dirección o por el nombre que lleva dentro) → código de barras en el enlace → título del enlace o pegado.
+- Lider numera sus fichas con el código de barras sin el último dígito, que se calcula. Comprobado con dos productos el 2026-12-23; si el título del enlace contradice al código, no se confirma.
+- Un código de otro país encontrado en un enlace vale solo si ya está en el catálogo.
 
 ## Ofertas automáticas (0.7)
 
@@ -50,6 +58,8 @@ Los puntajes son una escala fija por método, no una probabilidad medida.
 
 API para agentes (solo lectura):
 
+- **Antes de comprar:** `POST api/v1/resolve-product` con `query_url` (o `query_title`) y `expected_id` (ID de variante o código USKU) o `expected_gtin`. `expected.same_product` es `true`, `false` o `null` (no se puede afirmar), con `reason`, `missing` y `evidence` dato por dato.
+- `certainty`: `CONFIRMED` (código de barras o revisión de una persona), `CONSISTENT` (calza marca, nombre y medida, sin código), `MISSING_DATA`, `DIFFERENT`, `UNKNOWN` (sin ficha) o `UNREADABLE` (el enlace no dice qué producto es).
 - `POST api/v1/resolve-product` con `query_title`, `query_url` o `gtin`; opcionales `brand` y `merchant_hint`. `decision`: `MATCH`, `VARIANT_REQUIRED` (se conoce el producto, falta `missing`), `AMBIGUOUS` o `NOT_FOUND`.
 - `GET api/v1/canonical-products/{canonical_id}/offers?variant_id=…`
 - `best_deal` solo existe dentro de una variante, con precio de los últimos 30 días y sin quiebre de stock.

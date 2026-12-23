@@ -26,7 +26,7 @@ function cabecera(string $titulo, ?array $u, string $activo = ''): void {
 }
 
 function pie(): void {
-    echo '</main></div><script src="../assets/js/guias.js?v=9"></script><script>USKUGuias.montar();</script></body></html>';
+    echo '</main></div><script src="../assets/js/guias.js?v=10"></script><script>USKUGuias.montar();</script></body></html>';
 }
 
 function campo_motivo(string $ph = 'Ej.: confirmé el EAN con la etiqueta física'): string {
