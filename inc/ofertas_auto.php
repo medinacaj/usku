@@ -230,19 +230,27 @@ function ficha_de_tienda(PDO $pdo, array $d, string $id): array {
 /* ¿El título calza con la ficha, o con el nombre que le da otra tienda que declara su mismo código de barras? */
 function nombre_respaldado(PDO $pdo, array $d, array $p): bool {
     $e = extraer($d['titulo']);
-    if (comparar($e, $p, $d['marca'])['variante'] === 'exacta') return true;
     $s = $pdo->prepare("SELECT o.titulo nombre, COALESCE(NULLIF(o.marca, ''), ?) marca FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id WHERE op.producto_id = ? AND o.identidad = 'mismo_ean'"); $s->execute([$p['marca'], $p['id']]);
-    foreach ($s->fetchAll() as $x) if (comparar($e, $x, $d['marca'])['variante'] === 'exacta') return true;
-    return false;
+    // «sin lactosa», «sin sal»: si la tienda que declara el código lo dice y este título no (o al revés), la ficha del catálogo abierto está incompleta
+    $sin = function (array $n): array { return array_values(preg_grep('/^sin./', array_keys($n))); }; $pugna = false;
+    foreach ($s->fetchAll() as $x) {
+        if (comparar($e, $x, $d['marca'])['variante'] === 'exacta') return true;
+        if ($sin($e['nucleo']) !== $sin(extraer($x['nombre'])['nucleo'])) $pugna = true;
+    }
+    return !$pugna && comparar($e, $p, $d['marca'])['variante'] === 'exacta';
 }
-/* Una tienda con código de barras nombra el producto igual que una ficha que otra tienda abrió sin código: es la misma, y sus ofertas pasan a la que tiene el código */
+/* Una tienda con código de barras nombra el producto igual que una ficha que otra tienda abrió sin código: es la misma y sus ofertas pasan acá.
+   También si estaban, solo por nombre, en una ficha del catálogo abierto cuyo código ninguna tienda declara (códigos antiguos del mismo producto) */
 function absorber_fichas(PDO $pdo, array $d, array $p): void {
     $e = extraer($d['titulo']); $iguales = [];
-    foreach (candidatos_texto($pdo, $d['marca'] . ' ' . $d['titulo']) as $x) if ($x['id'] !== $p['id'] && $x['origen'] === 'tienda' && !$x['ean'] && comparar($e, $x, $d['marca'])['variante'] === 'exacta') $iguales[] = $x;
-    if (count($iguales) !== 1) return;
-    $f = $iguales[0]['id'];
+    foreach (candidatos_texto($pdo, $d['marca'] . ' ' . $d['titulo']) as $x) if ($x['id'] !== $p['id'] && ($x['origen'] === 'tienda' ? !$x['ean'] : $x['origen'] === 'abierto') && comparar($e, $x, $d['marca'])['variante'] === 'exacta') $iguales[] = $x;
+    foreach ($iguales as $x) absorber_ficha($pdo, $x, $p);
+}
+function absorber_ficha(PDO $pdo, array $x, array $p): void {
+    $f = $x['id'];
     $s = $pdo->prepare('SELECT o.id, o.comercio_id, o.identidad FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id WHERE op.producto_id = ?'); $s->execute([$f]); $mueve = $s->fetchAll();
     $s->execute([$p['id']]); $ya = array_column($s->fetchAll(), 'comercio_id');
+    if (!$mueve) return;
     // Dos artículos de una misma tienda no pueden ser la misma ficha, y lo que decidió una persona no se mueve
     foreach ($mueve as $o) if ($o['identidad'] !== 'automatica' || in_array($o['comercio_id'], $ya)) return;
     foreach ($mueve as $o) {
@@ -250,8 +258,9 @@ function absorber_fichas(PDO $pdo, array $d, array $p): void {
         $pdo->prepare('UPDATE oferta_productos SET producto_id = ? WHERE oferta_id = ?')->execute([$p['id'], $o['id']]);
         registrar_coincidencia($pdo, (int)$o['id'], $p, CONFIANZA['reglas'], 'GTIN_TITLE', 'CONFIRMED', 'Otra tienda publica el mismo nombre, marca y medida con este código de barras.');
     }
+    if ($x['origen'] !== 'tienda') return;
     $pdo->prepare('DELETE FROM productos WHERE id = ?')->execute([$f]);
-    $pdo->prepare('DELETE FROM canonicos WHERE id = ? AND NOT EXISTS (SELECT 1 FROM productos WHERE canonico_id = canonicos.id)')->execute([$iguales[0]['canonico_id']]);
+    $pdo->prepare('DELETE FROM canonicos WHERE id = ? AND NOT EXISTS (SELECT 1 FROM productos WHERE canonico_id = canonicos.id)')->execute([$x['canonico_id']]);
 }
 /* Decide sola a qué producto pertenece. Devuelve: precio | unida | ficha | omitida */
 function guardar_automatica(PDO $pdo, array $d, array $t): string {
@@ -273,7 +282,7 @@ function guardar_automatica(PDO $pdo, array $d, array $t): string {
             if ($actual && ($o['titulo'] === $d['titulo'] || ($o['identidad'] !== 'automatica' && sin_contradiccion($d, $actual, 0.0)))) {
                 $pdo->prepare('UPDATE ofertas SET titulo = ?, url = ?, sku_comercio = ?, actualizado = ? WHERE id = ?')->execute([$d['titulo'], $d['url'], $d['sku'], ahora(), $id]);
                 anotar_precio($pdo, $id, $actual['id'], $d['precio']);
-                if ($d['ean'] !== '' && $actual['ean']) absorber_fichas($pdo, $d, $actual);
+                if ($d['ean'] !== '') absorber_fichas($pdo, $d, $actual);
                 $pdo->commit(); return 'precio';
             }
             $pdo->prepare('UPDATE ofertas SET titulo = ?, url = ?, ean = ?, marca = ?, sku_comercio = ?, precio_pendiente = NULL, actualizado = ? WHERE id = ?')->execute([$d['titulo'], $d['url'], $d['ean'] ?: null, $d['marca'] ?: null, $d['sku'], ahora(), $id]);
@@ -288,8 +297,10 @@ function guardar_automatica(PDO $pdo, array $d, array $t): string {
             $s->execute([$pid, $com, $id]); return (bool)$s->fetchColumn();
         };
         $r = resolver($pdo, ['titulo' => $d['titulo'], 'marca' => $d['marca'], 'ean' => $d['ean']]);
+        // El catálogo tiene ese código con otra medida o cantidad: no sirve para unir, pero el nombre todavía puede
+        if ($d['ean'] !== '' && $r['nivel'] !== 'variante') $r = resolver($pdo, ['titulo' => $d['titulo'], 'marca' => $d['marca']]);
         $p = null; $met = 'NEW_PRODUCT'; $conf = 1.0; $mot = 'Sin una coincidencia segura: quedó con ficha propia.'; $ident = 'automatica'; $res = 'unida';
-        if ($r['nivel'] === 'variante' && !$ocupada($r['producto']['id'])) {
+        if ($r['nivel'] === 'variante' && !$ocupada($r['producto']['id']) && ($r['metodo'] !== 'TEXT_RULES' || $r['producto']['origen'] !== 'abierto' || nombre_respaldado($pdo, $d, $r['producto']))) {
             $p = $r['producto']; $met = $r['metodo']; $conf = $r['confianza']; $mot = $r['motivo']; if ($met === 'EXACT_GTIN') $ident = 'mismo_ean';
         }
         if (!$p) {
@@ -313,7 +324,7 @@ function guardar_automatica(PDO $pdo, array $d, array $t): string {
             $pdo->prepare("UPDATE productos SET ean = ?, estado_ean = 'sin_verificar' WHERE id = ?")->execute([$d['ean'], $p['id']]); $p['ean'] = $d['ean'];
         }
         vincular_oferta($pdo, $id, $p['id'], $ident);
-        if ($d['ean'] !== '' && $p['ean'] && in_array($p['ean'], variantes_ean($d['ean']), true)) absorber_fichas($pdo, $d, $p);
+        if ($d['ean'] !== '') absorber_fichas($pdo, $d, $p);
         anotar_precio($pdo, $id, $p['id'], $d['precio']);
         registrar_coincidencia($pdo, $id, $p, $conf, $met, 'CONFIRMED', $mot, $res === 'ficha' ? $r['candidatos'] : []);
         $pdo->commit();

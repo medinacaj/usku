@@ -22,7 +22,7 @@ const COLORES = ['negro', 'blanco', 'azul', 'rojo', 'verde', 'gris', 'plateado',
 // Palabras que cambian el producto aunque la marca y el modelo sean los mismos
 const GAMAS = ['pro', 'max', 'plus', 'ultra', 'mini', 'lite', 'se', 'fe', 'air'];
 const OTRO_ARTICULO = ['funda', 'carcasa', 'case', 'estuche', 'repuesto', 'cable', 'cargador', 'almohadilla', 'protector', 'lamina', 'correa', 'compatible', 'reacondicionado', 'usado', 'generico', 'replica'];
-const RELLENO = ['de', 'del', 'la', 'las', 'el', 'los', 'con', 'y', 'en', 'un', 'una', 'al', 'a', 'para', 'por', 'pack', 'caja', 'botella', 'bolsa', 'lata', 'frasco', 'envase', 'unidad', 'und', 'uht', 'larga', 'vida', 'tapa', 'formato', 'nuevo', 'oferta', 'sabor'];
+const RELLENO = ['de', 'del', 'la', 'las', 'el', 'los', 'con', 'y', 'en', 'un', 'una', 'al', 'a', 'para', 'por', 'pack', 'caja', 'botella', 'bolsa', 'lata', 'frasco', 'envase', 'unidad', 'und', 'uht', 'larga', 'vida', 'tapa', 'formato', 'nuevo', 'oferta', 'sabor', 'doypack', 'pouch', 'sobre'];
 
 function compacto(string $t): string { return str_replace(' ', '', normalizar($t)); }
 
@@ -64,7 +64,7 @@ function extraer(string $texto): array {
         $r['nucleo'][$w] = $w;
     }
     // Estos productos siempre vienen en pote: nombrarlo no los distingue
-    if (array_intersect(['yogurt', 'jalea', 'flan', 'postre'], $r['nucleo'])) unset($r['nucleo']['pote']);
+    if (array_intersect(['yogurt', 'jalea', 'flan', 'postre', 'compota', 'margarina'], $r['nucleo'])) unset($r['nucleo']['pote']);
     ksort($r['gama']); ksort($r['otro']); ksort($r['nucleo']);
     return $r;
 }
@@ -191,7 +191,8 @@ function comparar(array $e, array $p, string $marcaDada = ''): array {
     if (!$marca) foreach (partes_marca((string)$p['marca']) as $m) if (strpos($plano, " $m ") !== false) $marca = true;
     if ($marca === false) $dif[] = 'marca';
     $nucleo = sin_marca($e['nucleo'], (string)$p['marca']);
-    if ($marcaDada !== '') $nucleo = sin_marca($nucleo, $marcaDada);
+    // «Oikos» en una tienda es la marca y en otra va en el nombre, bajo «Danone»: se quita de los dos lados
+    if ($marcaDada !== '') { $nucleo = sin_marca($nucleo, $marcaDada); $f['nucleo'] = sin_marca($f['nucleo'], $marcaDada); }
 
     if ($e['gama'] !== $f['gama']) $dif[] = 'versión (' . (implode(' ', $e['gama']) ?: 'sin apellido') . ' / ' . (implode(' ', $f['gama']) ?: 'sin apellido') . ')';
     if ($e['otro'] !== $f['otro']) $dif[] = 'tipo de artículo (' . implode(' ', array_merge(array_diff($e['otro'], $f['otro']), array_diff($f['otro'], $e['otro']))) . ')';

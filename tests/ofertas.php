@@ -123,7 +123,17 @@ $tiendas = ['jumbo' => [art('K1', 'Leche Boldo Cacao 1 L', 'Boldo', 1000)], 'uni
 otra_vez(); leer_ofertas($pdo, 60);
 prueba('Unimarc se une por código', 'EAN-PRUEBA', of('V1', 'Unimarc')['producto_id'] ?? null); prueba('y Jumbo por el nombre que usa Unimarc', 'EAN-PRUEBA', of('K1', 'Jumbo')['producto_id']);
 otra_vez(); leer_ofertas($pdo, 60); prueba('esa unión se mantiene al releer', 'EAN-PRUEBA', of('K1', 'Jumbo')['producto_id']);
-$pdo->exec("DELETE FROM ofertas WHERE sku_comercio IS NOT NULL"); $pdo->exec("DELETE FROM productos WHERE id = 'EAN-PRUEBA'");
+// La marca de una tienda va en el nombre de la otra; y el catálogo abierto calla un «sin lactosa» que Unimarc sí declara
+$pdo->exec("INSERT INTO productos (id, rubro, categoria, marca, nombre, ean, contenido, unidad, unidades, origen, busqueda, actualizado) VALUES ('EAN-PRUEBA2','Despensa','x','Boldo','Mantequilla con sal','" . cod(22) . "',200,'g',1,'abierto','mantequilla con sal boldo',NOW()), ('EAN-PRUEBA3','Despensa','x','Boldo','Compota Manzana','" . cod(24) . "',90,'g',1,'abierto','compota manzana boldo',NOW())");
+$tiendas = ['jumbo' => [art('M1', 'Mantequilla Boldo con Sal 200 g', 'Boldo', 1000), art('M2', 'Yogurt Griego Boldo Litre Mora 110 g', 'Boldo', 500), art('M3', 'Compota Boldo Manzana 90 g', 'Boldo', 400)]]; otra_vez(); leer_ofertas($pdo, 60);
+prueba('antes, unida al catálogo abierto por nombre', ['EAN-PRUEBA2', 'EAN-PRUEBA3'], [of('M1', 'Jumbo')['producto_id'], of('M3', 'Jumbo')['producto_id']]);
+$tiendas['unimarc'] = ['despensa' => [art('W1', 'Mantequilla Boldo sin lactosa 200 g', 'Boldo', 990, ['ean' => cod(22)]), art('W2', 'Yoghurt griego Boldo Litre mora 110 g', 'Litre', 480, ['ean' => cod(23)]), art('W3', 'Compota Boldo manzana pote 90 g', 'Boldo', 390, ['ean' => cod(25)]), art('W4', 'Mantequilla Boldo con sal 200 g', 'Boldo', 950, ['ean' => cod(26)])]];
+for ($i = 0; $i < 3; $i++) { otra_vez(); leer_ofertas($pdo, 60); }
+prueba('«sin lactosa» separa aunque el catálogo no lo diga', false, of('M1', 'Jumbo')['producto_id'] === of('W1', 'Unimarc')['producto_id']);
+prueba('y queda con la que corresponde', of('W4', 'Unimarc')['producto_id'], of('M1', 'Jumbo')['producto_id']);
+prueba('marca y submarca se entienden', of('W2', 'Unimarc')['producto_id'], of('M2', 'Jumbo')['producto_id']);
+prueba('código vigente gana al antiguo', of('W3', 'Unimarc')['producto_id'], of('M3', 'Jumbo')['producto_id']);
+$pdo->exec("DELETE FROM ofertas WHERE sku_comercio IS NOT NULL"); $pdo->exec("DELETE FROM productos WHERE id LIKE 'EAN-PRUEBA%'");
 $a = array_map(fn($i) => art("P$i", "Cloro Tipo$i 1 L", 'Boldo', 500), range(1, 120)); $tiendas = ['unimarc' => ['despensa' => $a]]; $c = 0; for ($i = 1; $i < 9; $i++) { $x = leer_pagina(TIENDAS_AUTO['unimarc'], 'despensa', $i, ''); $c += count($x['productos']); if ($x['fin']) break; }
 prueba('Unimarc de varias páginas, completo', [120, 3], [$c, $i]);
 
