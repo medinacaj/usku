@@ -5,7 +5,7 @@ declare(strict_types=1);
 const RUBROS = ['Lácteos y huevos', 'Despensa', 'Desayuno y café', 'Dulces y snacks', 'Bebidas', 'Vinos, cervezas y licores', 'Panadería',
     'Carnes y embutidos', 'Pescados y mariscos', 'Frutas y verduras', 'Congelados', 'Suplementos', 'Bebé', 'Cuidado personal', 'Limpieza y hogar', 'Farmacia', 'Mascotas', 'Electrónica y tecnología', 'Por clasificar'];
 const ORIGENES = ['manual' => 'Revisado en el panel', 'abierto' => 'Base abierta, sin verificar', 'csv' => 'Carga masiva, sin verificar', 'tienda' => 'Leído de una tienda, sin verificar'];
-const POR_PAGINA = 24;
+const POR_PAGINA = 50;
 const TANDA = 400;
 
 function rubro_de_categoria(string $cat): string {

@@ -100,10 +100,27 @@
   }
   const UNIDAS = { mismo_ean: 'Mismo EAN', revisada: 'Revisada, sin código', automatica: 'Automática, sin código' };
   const VERIF = { documentado: ['exact', 'Código documentado'], candidato: ['review', 'Por confirmar'], sin_verificar: ['', 'Sin verificar'] };
-  function tarjeta(p) {
-    const v = VERIF[p.estadoEan] || ['', 'Sin código'];
-    return `<a class="u-card opt" href="#/producto/${encodeURIComponent(p.id)}"><span><b>${esc(p.marca)} · ${esc(U.nombre(p))}</b><br><span class="muted small">${esc(U.medida(p))}${p.envase ? ' · ' + esc(U.envaseTexto(p)) : ''}</span></span><span class="opt-id"><code class="u-code">${esc(p.ean || p.id)}</code>${chip(v[0], v[1])}</span></a>`;
+  // El precio vigente más bajo entre las tiendas donde el producto está confirmado y no figura sin stock
+  function mejorPrecio(p) {
+    let m = null;
+    U.ofertasDe(p.id).filter(o => UNIDAS[o.identidad]).forEach(o => (o.precios || []).forEach(x => { if (x.producto === p.id && x.vigente && x.stock !== 'sin_stock' && (!m || x.precio < m.precio)) m = { precio: x.precio, tienda: o.tienda }; }));
+    return m;
   }
+  function tablaProductos(ps, sin) {
+    const fuera = new Set(sin || []);
+    const cols = [
+      ['marca', 'Marca', p => esc(p.marca)],
+      ['medida', 'Medida', p => (p.ml || p.g || p.cuenta || U.esLeche(p) ? esc(U.medida(p)) : '') + (p.envase ? ' · ' + esc(U.envaseTexto(p)) : ''), 'med'],
+      ['rubro', 'Rubro', p => esc(p.rubro || p.categoria || '')],
+      ['codigo', 'Código de barras', p => { const v = VERIF[p.estadoEan] || ['', 'Sin código']; return p.ean ? `<code class="u-code">${esc(p.ean)}</code>${p.estadoEan === 'sin_verificar' ? '' : chip(v[0], v[1])}` : '<span class="muted">Sin código</span>'; }, 'med'],
+      ['tiendas', 'Tiendas', p => Array.from(new Set(U.ofertasDe(p.id).filter(o => UNIDAS[o.identidad]).map(o => o.tienda))).map(esc).join(', ')],
+      ['precio', 'Precio más bajo', p => { const m = mejorPrecio(p); return m ? `<b class="price">${clp(m.precio)}</b>` : ''; }, 'num']
+    ].filter(c => !fuera.has(c[0]));
+    return `<table class="t cat"><thead><tr><th scope="col">Producto</th>${cols.map(c => `<th scope="col" class="${c[3] || ''}">${c[1]}</th>`).join('')}</tr></thead>
+      <tbody>${ps.map(p => `<tr><td class="name"><a href="#/producto/${encodeURIComponent(p.id)}">${esc(U.nombre(p))}</a></td>${cols.map(c => { const v = c[2](p); return `<td data-th="${c[1]}" class="${c[3] || ''}${v ? '' : ' vacia'}">${v || '<span class="muted" aria-label="Sin dato">—</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  // Toda la fila abre la ficha, sin estorbar a quien selecciona texto
+  main.addEventListener('click', e => { const f = e.target.closest('.cat tbody tr'); if (f && !e.target.closest('a') && !String(window.getSelection())) location.hash = f.querySelector('a').getAttribute('href'); });
   const irCatalogo = f => '#/catalogo?' + new URLSearchParams(Object.entries(f).filter(([, v]) => v && v !== 1));
 
   async function vistaCatalogo(params) {
@@ -113,11 +130,11 @@
       ${crumb(['Catálogo', num(res.total) + ' productos'])}
       <h1 class="page-title">${f.q ? 'Resultados para <em>' + esc(f.q) + '</em>' : f.rubro ? `<em>${esc(f.rubro)}</em>` : 'Todo el <em>catálogo.</em>'}</h1>
       ${f.q || f.rubro ? '' : guia('catalogo')}
-      <form class="u-search" role="search" aria-label="Buscar en el catálogo">${LUPA}<input type="search" id="cq" autocomplete="off" aria-label="Nombre, marca o código" placeholder="Nombre, marca o código" value="${esc(f.q)}"><button class="u-btn" type="submit">Buscar ${ARROW}</button></form>
-      <label class="rubro-sel">Rubro <select id="crub"><option value="">Todos</option>${res.rubros.map(r => `<option value="${esc(r.rubro)}"${r.rubro === f.rubro ? ' selected' : ''}>${esc(r.rubro)} (${num(r.total)})</option>`).join('')}</select></label>
+      <div class="filtros"><form class="u-search" role="search" aria-label="Buscar en el catálogo">${LUPA}<input type="search" id="cq" autocomplete="off" aria-label="Nombre, marca o código" placeholder="Nombre, marca o código" value="${esc(f.q)}"><button class="u-btn" type="submit">Buscar ${ARROW}</button></form>
+      <label class="rubro-sel">Rubro <select id="crub"><option value="">Todos</option>${res.rubros.map(r => `<option value="${esc(r.rubro)}"${r.rubro === f.rubro ? ' selected' : ''}>${esc(r.rubro)} (${num(r.total)})</option>`).join('')}</select></label></div>
       <div id="cats" class="chips"></div>
       <p class="muted" id="cstate" role="status" aria-live="polite">Buscando…</p>
-      <div class="results" id="clist"></div>
+      <div id="clist"></div>
       <nav class="btns" id="cpag" aria-label="Páginas"></nav>`;
     $('form', main).onsubmit = e => { e.preventDefault(); const q = $('#cq').value.trim(); if (/^[\d\s-]{8,18}$/.test(q)) { guardarConsulta(q); location.hash = '#/?q=' + encodeURIComponent(q); } else location.hash = irCatalogo({ q, rubro: f.rubro }); };
     $('#crub').onchange = e => { location.hash = irCatalogo({ q: f.q, rubro: e.target.value }); };
@@ -126,7 +143,7 @@
     try { d = await pedir(f); } catch (e) { if (yo === turno) $('#cstate').textContent = SIN_RED; return; }
     if (yo !== turno) return;
     $('#cstate').textContent = d.total ? num(d.total) + (d.total === 1 ? ' producto' : ' productos') + (d.paginas > 1 ? ' · página ' + d.pagina + ' de ' + d.paginas : '') : 'No encontramos productos con esas palabras. Prueba con menos palabras o con el código de barras.';
-    $('#clist').innerHTML = d.productos.map(tarjeta).join('');
+    $('#clist').innerHTML = d.productos.length ? tablaProductos(d.productos, f.rubro ? ['rubro'] : []) + '<p class="muted small">El precio más bajo es el vigente entre las tiendas que venden ese producto. Abre la ficha para ver su fecha y su fuente.</p>' : '';
     if (d.categorias.length > 1) $('#cats').innerHTML = d.categorias.map(c => `<a class="u-chip" href="${esc(irCatalogo({ rubro: f.rubro, categoria: f.categoria === c.categoria ? '' : c.categoria }))}"${f.categoria === c.categoria ? ' aria-current="true"' : ''}>${esc(c.categoria)} ${num(c.total)}</a>`).join('');
     const pag = (n, t) => `<a class="u-btn u-btn--line" href="${esc(irCatalogo(Object.assign({}, f, { pagina: n })))}">${t}</a>`;
     $('#cpag').innerHTML = (d.pagina > 1 ? pag(d.pagina - 1, '← Anterior') : '') + (d.pagina < d.paginas ? pag(d.pagina + 1, 'Siguiente →') : '');
@@ -350,7 +367,7 @@
     try {
       const d = await pedir({ parecidos: p.id });
       if (yo !== turno || !d.productos.length) return;
-      $('#parecidos').innerHTML = `<h2>Parecidos, con otro código</h2><p class="muted">Son de la misma marca y categoría, pero no son el mismo producto.</p><div class="results">${d.productos.map(tarjeta).join('')}</div>`;
+      $('#parecidos').innerHTML = `<h2>Parecidos, con otro código</h2><p class="muted">Son de la misma marca y categoría, pero no son el mismo producto.</p>${tablaProductos(d.productos, ['marca', 'rubro'])}`;
     } catch (e) { /* la ficha ya está completa sin esta sección */ }
   }
 
@@ -575,6 +592,7 @@
     const params = new URLSearchParams(qs || '');
     if (h.startsWith('socios')) return;
     turno++;
+    main.dataset.vista = seg;
     document.querySelectorAll('[data-nav]').forEach(a => a.dataset.nav === NAV[seg] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     const ids = decodeURIComponent(arg || '').split(',').filter(Boolean);
     switch (seg) {

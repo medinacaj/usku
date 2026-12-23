@@ -10,7 +10,7 @@ function cabecera(string $titulo, ?array $u, string $activo = ''): void {
     ?><!doctype html>
 <html lang="es-CL"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title><?= h($titulo) ?> · Panel USKU</title><link rel="icon" href="../assets/marca/USKU-Icono.svg">
-<link rel="stylesheet" href="../assets/ui/usku.css"><link rel="stylesheet" href="../assets/css/admin.css?v=6"><link rel="stylesheet" href="../assets/css/guias.css?v=8"></head>
+<link rel="stylesheet" href="../assets/ui/usku.css"><link rel="stylesheet" href="../assets/css/admin.css?v=9"><link rel="stylesheet" href="../assets/css/guias.css?v=9"></head>
 <body class="usku"><div class="wrap">
 <header class="top">
   <a href="index.php" class="brand"><img class="u-sign" src="../assets/marca/USKU-Logo.svg" alt="USKU"><span class="u-label">Panel</span></a>
@@ -26,7 +26,7 @@ function cabecera(string $titulo, ?array $u, string $activo = ''): void {
 }
 
 function pie(): void {
-    echo '</main></div><script src="../assets/js/guias.js?v=8"></script><script>USKUGuias.montar();</script></body></html>';
+    echo '</main></div><script src="../assets/js/guias.js?v=9"></script><script>USKUGuias.montar();</script></body></html>';
 }
 
 function campo_motivo(string $ph = 'Ej.: confirmé el EAN con la etiqueta física'): string {

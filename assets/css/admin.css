@@ -1,6 +1,6 @@
 /* USKU · panel de administración */
 body{margin:0}
-.wrap{max-width:1180px;margin:0 auto;padding:0 28px 60px}
+.wrap{max-width:1580px;margin:0 auto;padding:0 28px 60px}
 .top{display:flex;align-items:center;gap:24px;flex-wrap:wrap;padding:20px 0;border-bottom:1px solid var(--usku-color-line);margin-bottom:28px}
 .top .brand{display:flex;align-items:center;gap:12px;text-decoration:none}
 .top .u-sign{width:96px}
@@ -64,3 +64,11 @@ pre{white-space:pre-wrap;background:#fff;border:1px solid var(--usku-color-line)
 .card summary{cursor:pointer;min-height:32px}
 [hidden]{display:none!important}
 .revision{margin:0 0 18px}.revision h3{margin:0 0 6px}.revision p{margin:4px 0}
+.tbl td{padding-top:9px;padding-bottom:9px;padding-right:18px}
+.tbl tbody tr:hover{background:var(--usku-color-paper)}
+.tbl code{white-space:nowrap}
+.ancha .btns{flex-wrap:nowrap}.ancha .btns .u-btn{min-height:44px;padding:8px 16px;white-space:nowrap;font-size:15px}
+.ancha td{vertical-align:middle}.ancha p{margin:6px 0 0}.ancha p:empty{display:none}
+@media(max-width:1000px){.ancha .btns{flex-wrap:wrap}}
+@media(max-width:600px){.tbl td[data-th]:before{content:attr(data-th) ": ";color:var(--usku-color-muted)}}
+.tbl .u-chip{white-space:nowrap}
