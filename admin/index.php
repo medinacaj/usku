@@ -39,6 +39,9 @@ cabecera('Inicio', $u, 'index');
   <li><b>Agrega tiendas</b> cuando encuentres una ficha que declare el mismo código. <a href="tienda.php">Nueva tienda →</a></li>
 </ol>
 
+<h2>Para qué sirve cada módulo</h2>
+<div class="g-galeria"><?php foreach (GUIAS as $k): ?><div data-guia="<?= $k === 'tiendas' ? 'tiendasadmin' : $k ?>" data-modulo data-nivel="h3"></div><?php endforeach; ?></div>
+
 <h2>Últimos cambios</h2>
 <table class="tbl">
   <thead><tr><th>Fecha</th><th>Quién</th><th>Qué</th><th>Motivo</th></tr></thead>
