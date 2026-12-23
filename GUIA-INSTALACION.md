@@ -7,7 +7,7 @@ Tiempo estimado: 15 minutos. No necesitas saber programar.
 ## Lo que necesitas
 
 - Acceso a cPanel de tu hosting.
-- El archivo **USKU-v0.5-instalacion-nueva.zip**.
+- El archivo **USKU-v0.6-instalacion-nueva.zip**.
 - Un certificado SSL activo (https://). Es gratis en cPanel → **SSL/TLS Status** o **Let's Encrypt**. Sin https el escáner no puede abrir la cámara del celular; solo podrá leer fotos.
 - PHP 7.4 o superior (casi todos los hostings lo tienen; se revisa en cPanel → «Seleccionar versión de PHP» o «MultiPHP Manager»).
 
@@ -17,7 +17,7 @@ Tiempo estimado: 15 minutos. No necesitas saber programar.
 2. Entra a la carpeta **public_html**.
    - Si quieres que USKU quede en `tudominio.cl/usku`, crea dentro una carpeta llamada `usku` y entra en ella.
    - Si quieres usar un subdominio (por ejemplo `usku.tudominio.cl`), créalo primero en cPanel → **Dominios** y entra a la carpeta que te indique.
-3. Pulsa **Cargar** y sube `USKU-v0.5-instalacion-nueva.zip`.
+3. Pulsa **Cargar** y sube `USKU-v0.6-instalacion-nueva.zip`.
 4. Vuelve a la carpeta, haz clic derecho sobre el zip y elige **Extraer**. Luego borra el zip.
 5. Deben quedar a la vista: `index.php`, `install.php`, y las carpetas `admin`, `api`, `assets` e `inc`. Si quedaron dentro de otra carpeta `usku`, muévelas un nivel arriba.
 
@@ -53,6 +53,7 @@ El sitio queda marcado para que Google no lo indexe mientras sea un piloto.
 | Inicio | Resumen y tareas pendientes. |
 | Productos | Agregar o corregir presentaciones de cualquier categoría (leche, aceite, arroz, pañales u otra): marca, variedad, contenido, envase, EAN y fuentes. |
 | Carga masiva | Sumar miles de productos: la base abierta incluida (11.021 productos) o tu propio CSV de Excel. |
+| Ofertas | Leer solos los precios de Jumbo y Santa Isabel, todos los días. |
 | Publicaciones | Cargar lo que publican las tiendas. USKU reconoce el producto por su código de barras y te pregunta cuando tiene dudas. |
 | Tiendas | Registrar fichas de tiendas. Solo las que declaran **el mismo EAN** se comparan. |
 | Precios | Cargar precios verificados uno a uno o con un CSV (hay plantilla). Cada precio lleva fecha, comuna y enlace. |
@@ -66,6 +67,17 @@ Para cargar precios desde Excel: descarga la plantilla en **Precios**, compléta
 - El botón de código de barras (arriba a la derecha y junto al buscador) abre la cámara trasera. Al leer el mismo código dos veces seguidas, abre la ficha.
 - La primera vez el celular pide permiso. En iPhone, si se negó: **Ajustes › Safari › Cámara › Preguntar**.
 - **Leer desde una foto** funciona siempre, incluso sin https.
+
+## Ofertas automáticas
+
+Se configura una sola vez:
+
+1. Panel → **Ofertas** → en cada tienda pulsa «Probar conexión». Debe mostrar productos y precios de ejemplo.
+2. Pulsa «Activar» en cada tienda.
+3. Copia el comando que aparece en «Dejarlo programado».
+4. En cPanel abre **Cron Jobs**, en «Common Settings» elige **Once Per Fifteen Minutes**, pega el comando en «Command» y pulsa **Add New Cron Job**.
+
+La primera lectura completa puede tardar varias horas. Después, cada producto se actualiza una vez al día. Si una tienda bloquea la lectura o retira su permiso, USKU se detiene y lo avisa en esa pantalla.
 
 ## Publicaciones de tiendas
 
@@ -83,17 +95,19 @@ Usa listados que la tienda te entregue o que permita usar. Los precios van en pe
 3. Completa **Variedad** (lo que la distingue: «maravilla», «grado 2», «talla G»), **Contenido** y **Medido en** (ml, g o unidades).
 4. Agrega al menos una fuente real (enlace a la ficha del fabricante o la tienda). Sin fuente no se guarda.
 
-## Actualizar un sitio ya instalado (de la 0.3 o la 0.4 a la 0.5)
+## Actualizar un sitio ya instalado (de la 0.3, la 0.4 o la 0.5 a la 0.6)
 
 Tus productos, precios, cuentas y claves se conservan.
 
 1. En el panel actual, abre **Inicio** → «Descargar respaldo (JSON)» y guarda el archivo.
 2. En cPanel → **Administrador de archivos**, entra a la carpeta donde está USKU (la que contiene `index.php`).
-3. Pulsa **Cargar** y sube `USKU-v0.5-actualizacion.zip`. Usa ese archivo y no el de instalación nueva: el otro borraría la clave de acceso al sitio.
+3. Pulsa **Cargar** y sube `USKU-v0.6-actualizacion.zip`. Usa ese archivo y no el de instalación nueva: el otro borraría la clave de acceso al sitio.
 4. Vuelve a la carpeta, clic derecho sobre el zip → **Extraer** → confirma en esa misma carpeta. Después borra el zip.
 5. Entra al panel. La base se actualiza sola la primera vez; puede tardar unos segundos.
-6. Si vienes de la 0.3, abre **Carga masiva** → «Cargar 11.021 productos» y espera a que diga «Listo». Si ya tenías la 0.4, no hace falta.
+6. Si vienes de la 0.3, abre **Carga masiva** → «Cargar 11.021 productos» y espera a que diga «Listo». Si ya tenías la 0.4 o la 0.5, no hace falta.
 7. Abre **Publicaciones**: arriba debe aparecer la cantidad de productos con ID canónico.
+
+8. Sigue con «Ofertas automáticas», aquí abajo, para dejar los precios andando solos.
 
 Si algo no te convence, en **Carga masiva** puedes quitar toda la base abierta con un botón; tus fichas revisadas se quedan.
 

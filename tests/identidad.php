@@ -25,6 +25,8 @@ foreach ([
     ['Marca A Spaghetti N°5 400 g', $fideo, true, 'exacta'], ['Marca A Spaghetti N°5 0,4 kg', $fideo, true, 'exacta'], ['Marca A Spaghetti N°6 400 g', $fideo, false, 'incompleta'], ['Marca C Spaghetti N°5 400 g', $fideo, false, 'incompleta'], ['Marca A Spaghetti N°5', $fideo, true, 'incompleta'],
     ['Pañales Marca B Talla G 48 unidades', $panal, true, 'exacta'], ['Pañales Marca B Talla G 60 un', $panal, true, 'distinta'], ['Pañales Marca B Talla M 48 un', $panal, false, 'incompleta'],
 ] as list($t, $p, $fam, $var)) { $c = comparar(extraer($t), $p); prueba("$t", [$fam, $var], [$c['familia'], $c['variante']]); }
+$orig = ['categoria' => 'leche', 'marca' => 'Marca A', 'nombre' => 'Leche Chocolate Original', 'contenido' => 1000, 'unidad' => 'ml'] + $base;
+prueba('original distingue', ['incompleta', 'exacta'], [comparar(extraer('Leche Marca A Chocolate 1 L'), $orig)['variante'], comparar(extraer('Leche Marca A Chocolate Original 1 L'), $orig)['variante']]);
 prueba('miles', [1500, 'ml'], extraer('Bebida 1.500 ml')['medida']);
 prueba('decimal', [1500, 'ml'], extraer('Bebida 1,5 L')['medida']);
 prueba('pack', [350, 6], [extraer('Cerveza lata 6x350cc')['medida'][0], extraer('Cerveza lata 6x350cc')['unidades']]);

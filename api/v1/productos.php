@@ -46,7 +46,7 @@ $tiendas = [];
 $pr = $pdo->prepare('SELECT precio_clp, tipo, stock, comuna, capturado, fuente_url FROM precios WHERE oferta_id = ? AND producto_id = ? ORDER BY capturado DESC, id DESC LIMIT 1');
 foreach ($st->fetchAll() as $o) {
     $precio = null;
-    if ($o['identidad'] === 'mismo_ean') { $pr->execute([$o['id'], $p['id']]); $precio = $pr->fetch() ?: null; }
+    if (in_array($o['identidad'], ['mismo_ean', 'revisada', 'automatica'], true)) { $pr->execute([$o['id'], $p['id']]); $precio = $pr->fetch() ?: null; }
     $tiendas[] = [
         'tienda' => $o['tienda'], 'grupo' => $o['grupo'], 'identidad' => $o['identidad'], 'url' => $o['url'],
         'precio_clp' => $precio ? (int)$precio['precio_clp'] : null, 'tipo_precio' => $precio['tipo'] ?? null,
