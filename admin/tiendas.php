@@ -16,10 +16,11 @@ cabecera('Tiendas', $u, 'tiendas');
 <form class="filters" method="get"><input name="q" value="<?= h($q) ?>" placeholder="Buscar por tienda, título o EAN" aria-label="Buscar"><button class="u-btn u-btn--line">Buscar</button></form>
 <?php if (count($rows) === 200): ?><p class="muted">Se muestran las primeras 200 fichas. Usa el buscador para ver otras.</p><?php endif; ?>
 <table class="tbl">
-  <thead><tr><th>Tienda</th><th>Título en la tienda</th><th>Identidad</th><th>Productos</th><th>Último precio</th><th></th></tr></thead>
+  <thead><tr><th>Tienda</th><th>Empresa</th><th>Título en la tienda</th><th>Identidad</th><th>Productos</th><th>Último precio</th><th></th></tr></thead>
   <tbody><?php foreach ($rows as $o): ?>
     <tr>
-      <td><b><?= h($o['tienda']) ?></b><br><span class="muted small"><?= h($o['grupo']) ?></span></td>
+      <td><b><?= h($o['tienda']) ?></b></td>
+      <td><?= h($o['grupo']) ?></td>
       <td><a href="<?= h($o['url']) ?>" target="_blank" rel="noopener"><?= h($o['titulo']) ?> ↗</a></td>
       <td><span class="u-chip" data-status="<?= $chip[$o['identidad']][0] ?? '' ?>"><?= h($chip[$o['identidad']][1] ?? $o['identidad']) ?></span></td>
       <td><code><?= h($o['productos']) ?></code></td>

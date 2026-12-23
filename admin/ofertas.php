@@ -45,21 +45,29 @@ cabecera('Ofertas automáticas', $u, 'ofertas');
 <h1>Ofertas automáticas</h1>
 <p class="lead">USKU lee solo los precios de estas tiendas una vez al día y los une con el catálogo. No tienes que subir archivos ni revisar uno por uno.</p>
 <div class="stats"><a class="stat" href="tiendas.php"><b><?= $num($comunes) ?></b><span>productos comparables entre empresas distintas</span></a><a class="stat" href="tiendas.php"><b><?= $num($pdo->query("SELECT COUNT(*) FROM ofertas WHERE identidad = 'automatica'")->fetchColumn()) ?></b><span>ofertas leídas automáticamente</span></a></div>
+<table class="tbl ancha">
+  <thead><tr><th>Tienda</th><th>Estado</th><th>Productos con precio</th><th>Última lectura</th><th>Vuelta actual</th><th>Acciones</th></tr></thead>
+  <tbody>
 <?php foreach (TIENDAS_AUTO as $k => $t):
     $a = $autos[$k] ?? ['activa' => 0, 'ultima' => null, 'error' => null, 'pausa' => null];
     $st->execute([$limite, $k]); $l = $st->fetch(); $so->execute([$t['nombre']]); $n = (int)$so->fetchColumn(); ?>
-<section class="card revision">
-  <h3><?= h($t['nombre']) ?> <span class="u-chip" data-status="<?= $a['activa'] ? 'exact' : 'other' ?>"><?= $a['activa'] ? 'Activa' : 'En pausa' ?></span></h3>
-  <p><b><?= $num($n) ?></b> productos con precio. <?= $a['ultima'] ? 'Última lectura: ' . h(substr($a['ultima'], 0, 16)) . '.' : 'Todavía no se ha leído.' ?> <?php if ($a['activa']): ?>Vuelta actual: <?= $num($l['leidos']) ?> leídos, <?= $num($l['hechas']) ?> de <?= $num($l['total']) ?> secciones completas.<?php endif; ?><?= $l['errores'] ? ' ' . $num($l['errores']) . ' secciones con error.' : '' ?></p>
-  <?php if ($a['error']): ?><p class="alert"><?= h($a['error']) ?><?= $a['pausa'] ? ' Próximo intento: ' . h(substr($a['pausa'], 0, 16)) . '.' : '' ?></p><?php endif; ?>
-  <form method="post" class="btns"><?= csrf_campo() ?><input type="hidden" name="tienda" value="<?= h($k) ?>">
+<tr>
+  <td><b><?= h($t['nombre']) ?></b></td>
+  <td><span class="u-chip" data-status="<?= $a['activa'] ? 'exact' : 'other' ?>"><?= $a['activa'] ? 'Activa' : 'En pausa' ?></span></td>
+  <td data-th="Productos con precio"><b><?= $num($n) ?></b></td>
+  <td data-th="Última lectura"><?= $a['ultima'] ? h(substr($a['ultima'], 0, 16)) : '<span class="muted">Todavía no se ha leído</span>' ?></td>
+  <td data-th="Vuelta actual"><?php if ($a['activa']): ?><?= $num($l['leidos']) ?> leídos, <?= $num($l['hechas']) ?> de <?= $num($l['total']) ?> secciones<?php else: ?><span class="muted">—</span><?php endif; ?><?= $l['errores'] ? '<br>' . $num($l['errores']) . ' secciones con error' : '' ?></td>
+  <td><form method="post" class="btns"><?= csrf_campo() ?><input type="hidden" name="tienda" value="<?= h($k) ?>">
+    <?php if ($a['activa']): ?><button class="u-btn" type="button" data-leer="<?= h($k) ?>">Leer ahora</button><?php endif; ?>
     <button class="u-btn<?= $a['activa'] ? ' u-btn--line' : '' ?>" name="accion" value="<?= $a['activa'] ? 'pausar' : 'activar' ?>"><?= $a['activa'] ? 'Pausar' : 'Activar' ?></button>
     <button class="u-btn u-btn--line" name="accion" value="probar">Probar conexión</button>
-    <?php if ($a['activa']): ?><button class="u-btn" type="button" data-leer="<?= h($k) ?>">Leer ahora</button><?php endif; ?>
   </form>
-  <p class="muted" role="status" aria-live="polite" data-estado="<?= h($k) ?>"></p>
-</section>
+  <?php if ($a['error']): ?><p class="alert"><?= h($a['error']) ?><?= $a['pausa'] ? ' Próximo intento: ' . h(substr($a['pausa'], 0, 16)) . '.' : '' ?></p><?php endif; ?>
+  <p class="muted small" role="status" aria-live="polite" data-estado="<?= h($k) ?>"></p></td>
+</tr>
 <?php endforeach; ?>
+  </tbody>
+</table>
 <h2>Dejarlo programado</h2>
 <div class="card">
   <p>Se hace una sola vez. En cPanel abre <b>Cron Jobs</b>, elige <b>Once Per Fifteen Minutes</b> y pega este comando:</p>

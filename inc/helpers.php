@@ -150,6 +150,13 @@ function apellido_producto(array $p): string {
     return $x;
 }
 function nombre_producto(array $p): string {
+    return $p['marca'] . ' · ' . nombre_sin_marca($p) . ' · ' . medida_con_envase($p);
+}
+function medida_con_envase(array $p): string {
+    $v = medida_producto($p);
+    return ((int)$p['unidades'] > 1 ? $p['unidades'] . ' × ' . $v : $v) . ($p['envase'] ? ' · ' . $p['envase'] : '');
+}
+function nombre_sin_marca(array $p): string {
     if (es_leche($p)) {
         $n = 'Leche ' . $p['grasa'];
         if ($p['linea'] !== 'natural') $n .= ' ' . ($p['linea'] === 'zerolacto' ? 'Zerolacto' : ($p['linea'] === 'cremosa' ? 'Cremosa' : $p['linea']));
@@ -159,9 +166,7 @@ function nombre_producto(array $p): string {
         $n = mb_strtoupper(mb_substr($p['categoria'], 0, 1)) . mb_substr($p['categoria'], 1) . ($p['variedad'] ? ' ' . $p['variedad'] : '');
     }
     if (!empty($p['sabor'])) $n .= ' ' . $p['sabor'];
-    $n .= apellido_producto($p);
-    $v = medida_producto($p);
-    return $p['marca'] . ' · ' . $n . ' · ' . ((int)$p['unidades'] > 1 ? $p['unidades'] . ' × ' . $v : $v) . ($p['envase'] ? ' · ' . $p['envase'] : '');
+    return $n . apellido_producto($p);
 }
 
 /* Un producto en el formato que usa el sitio (assets/js/engine.js) */
@@ -191,13 +196,14 @@ function observaciones_js(array $ids): array {
     if (!$ids) return [];
     $pdo = db();
     $in = implode(',', array_fill(0, count($ids), '?'));
-    $st = $pdo->prepare("SELECT DISTINCT o.* FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id WHERE op.producto_id IN ($in) ORDER BY o.id");
+    $st = $pdo->prepare("SELECT DISTINCT o.*, COALESCE(c.dias_vigencia, " . DIAS_VIGENCIA . ") dias FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id LEFT JOIN comercios c ON c.id = o.comercio_id WHERE op.producto_id IN ($in) ORDER BY o.id");
     $st->execute($ids);
     $ofertas = $st->fetchAll();
     if (!$ofertas) return [];
     $oin = implode(',', array_map('intval', array_column($ofertas, 'id')));
     $para = [];
     foreach ($pdo->query("SELECT op.oferta_id, op.producto_id FROM oferta_productos op JOIN productos p ON p.id = op.producto_id AND p.activo = 1 WHERE op.oferta_id IN ($oin) ORDER BY op.producto_id") as $r) $para[$r['oferta_id']][] = $r['producto_id'];
+    $dias = array_column($ofertas, 'dias', 'id');
     $precios = [];
     $sql = "SELECT pr.* FROM precios pr JOIN ofertas o ON o.id = pr.oferta_id AND o.identidad IN ('mismo_ean', 'revisada', 'automatica')
             JOIN (SELECT oferta_id, producto_id, MAX(capturado) m FROM precios WHERE oferta_id IN ($oin) GROUP BY oferta_id, producto_id) ult
@@ -207,7 +213,8 @@ function observaciones_js(array $ids): array {
         $k = $pr['oferta_id'] . '|' . $pr['producto_id'];
         if (isset($precios[$k])) continue;
         $precios[$k] = ['producto' => $pr['producto_id'], 'precio' => (int)$pr['precio_clp'], 'tipo' => $pr['tipo'], 'stock' => $pr['stock'],
-            'comuna' => $pr['comuna'], 'capturado' => $pr['capturado'], 'fuente' => $pr['fuente_url'], 'despacho' => $pr['despacho']];
+            'comuna' => $pr['comuna'], 'capturado' => $pr['capturado'], 'fuente' => $pr['fuente_url'], 'despacho' => $pr['despacho'],
+            'vigente' => $pr['capturado'] >= date('Y-m-d H:i:s', time() - (int)$dias[$pr['oferta_id']] * 86400)];
     }
     $out = [];
     foreach ($ofertas as $o) {

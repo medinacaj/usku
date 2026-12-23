@@ -25,7 +25,8 @@ if ($g('parecidos') !== '') {
     if (!$p) $salir(['productos' => []]);
     $st = db()->prepare('SELECT * FROM productos WHERE activo = 1 AND marca = ? AND categoria = ? AND id <> ? ORDER BY MATCH(busqueda) AGAINST (?) DESC, id LIMIT 6');
     $st->execute([$p['marca'], $p['categoria'], $p['id'], normalizar($p['nombre'] ?: nombre_producto($p))]);
-    $salir(['productos' => productos_js($st->fetchAll())]);
+    $filas = $st->fetchAll();
+    $salir(['productos' => productos_js($filas), 'observaciones' => observaciones_js(array_column($filas, 'id'))]);
 }
 $pag = max(1, min(5000, (int)$g('pagina')));
 $f = ['q' => mb_substr($g('q'), 0, 200), 'rubro' => $g('rubro'), 'categoria' => $g('categoria'), 'marca' => $g('marca')];
@@ -36,4 +37,4 @@ if ($f['rubro'] !== '' && $f['q'] === '') {
     $st->execute([$f['rubro']]);
     foreach ($st as $c) $cats[] = ['categoria' => $c['categoria'], 'total' => (int)$c['total']];
 }
-$salir(['total' => $total, 'pagina' => $pag, 'paginas' => (int)ceil($total / POR_PAGINA), 'categorias' => $cats, 'productos' => productos_js($filas)]);
+$salir(['total' => $total, 'pagina' => $pag, 'paginas' => (int)ceil($total / POR_PAGINA), 'categorias' => $cats, 'productos' => productos_js($filas), 'observaciones' => observaciones_js(array_column($filas, 'id'))]);

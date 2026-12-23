@@ -34,17 +34,21 @@ cabecera('Productos', $u, 'productos');
 </form>
 <p class="muted"><?= number_format($total, 0, ',', '.') ?> productos<?= $paginas > 1 ? ' · página ' . $pag . ' de ' . $paginas : '' ?></p>
 <table class="tbl">
-  <thead><tr><th>Código</th><th>Presentación</th><th>EAN</th><th>Tiendas confirmadas</th><th></th></tr></thead>
+  <thead><tr><th>Producto</th><th>Marca</th><th>Medida</th><th>Rubro</th><th>Código de barras</th><th>Estado</th><th>Código USKU</th><th>Tiendas</th><th></th></tr></thead>
   <tbody>
   <?php foreach ($rows as $p): ?>
     <tr>
+      <td><b><?= h(nombre_sin_marca($p)) ?></b></td>
+      <td><?= h($p['marca']) ?></td>
+      <td><?= $p['contenido'] ? h(medida_con_envase($p)) : '<span class="muted">Falta</span>' ?></td>
+      <td><?= h($p['rubro']) ?></td>
+      <td><?= $p['ean'] ? '<code>' . h($p['ean']) . '</code>' : '<span class="muted">Sin código</span>' ?></td>
+      <td><?php if ($p['ean']): ?><?php $e = $estados[$p['estado_ean']] ?? ['', $p['estado_ean']]; ?><span class="u-chip"<?= $e[0] ? ' data-status="' . $e[0] . '"' : '' ?>><?= h($e[1]) ?></span><?php endif; ?></td>
       <td><code><?= h($p['id']) ?></code></td>
-      <td><?= h(nombre_producto($p)) ?><br><span class="muted small"><?= h($p['rubro']) ?></span></td>
-      <td><?php if ($p['ean']): ?><code><?= h($p['ean']) ?></code> <?php $e = $estados[$p['estado_ean']] ?? ['', $p['estado_ean']]; ?><span class="u-chip"<?= $e[0] ? ' data-status="' . $e[0] . '"' : '' ?>><?= h($e[1]) ?></span><?php else: ?><span class="muted">Sin EAN</span><?php endif; ?></td>
-      <td><?= (int)$p['confirmadas'] ?></td>
+      <td data-th="Tiendas"><?= (int)$p['confirmadas'] ?></td>
       <td><a href="producto.php?id=<?= urlencode($p['id']) ?>">Editar</a></td>
     </tr>
-  <?php endforeach; if (!$rows): ?><tr><td colspan="5" class="muted">No hay productos con ese filtro.</td></tr><?php endif; ?>
+  <?php endforeach; if (!$rows): ?><tr><td colspan="9" class="muted">No hay productos con ese filtro.</td></tr><?php endif; ?>
   </tbody>
 </table>
 <?php if ($paginas > 1): ?><p class="btns"><?php if ($pag > 1): ?><a class="u-btn u-btn--line" href="<?= h($enlace($pag - 1)) ?>">← Anterior</a><?php endif; if ($pag < $paginas): ?><a class="u-btn u-btn--line" href="<?= h($enlace($pag + 1)) ?>">Siguiente →</a><?php endif; ?></p><?php endif; ?>
