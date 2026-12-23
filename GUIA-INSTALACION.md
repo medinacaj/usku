@@ -95,7 +95,18 @@ Usa listados que la tienda te entregue o que permita usar. Los precios van en pe
 3. Completa **Variedad** (lo que la distingue: «maravilla», «grado 2», «talla G»), **Contenido** y **Medido en** (ml, g o unidades).
 4. Agrega al menos una fuente real (enlace a la ficha del fabricante o la tienda). Sin fuente no se guarda.
 
-## Actualizar un sitio ya instalado (de la 0.3, la 0.4, la 0.5 o la 0.6 a la 0.7)
+## Actualizaciones automáticas
+
+Con esta tarea programada, el sitio instala solo cada versión aprobada en GitHub. No hay que subir archivos.
+
+1. En cPanel abre **Cron Jobs**.
+2. En «Minute» escribe `4,19,34,49`; en los otros cuatro campos escribe `*`.
+3. En «Command» pega el comando, con tu usuario y tu carpeta, y pulsa **Add New Cron Job**:
+   `/usr/local/bin/php /home/USUARIO/CARPETA/cron/actualizar.php`
+
+Antes de cambiar algo guarda una copia. Si la versión nueva no funciona, vuelve a la anterior y cPanel te avisa por correo. Para detenerlo, borra esa tarea en **Cron Jobs**.
+
+## Actualizar a mano un sitio ya instalado (de la 0.3, la 0.4, la 0.5 o la 0.6 a la 0.7)
 
 Tus productos, precios, cuentas y claves se conservan.
 
