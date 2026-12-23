@@ -1,6 +1,6 @@
-# USKU · ¿Dónde está más barato?
+# USKU · Compra en línea el producto correcto
 
-Parte de un solo producto (nombre, enlace o código de barras) y muestra en qué tiendas está y a qué precio. Compara solo el mismo producto, no uno parecido. Piloto Chile: 20 presentaciones de leche revisadas y una base abierta de 11.021 productos sin verificar.
+Parte de un solo producto (nombre, enlace o código de barras) y confirma cuál es, en qué se basa y en qué otras tiendas está exactamente el mismo. El precio es un dato más de cada tienda. Piloto Chile: 20 presentaciones de leche revisadas y una base abierta de 11.021 productos sin verificar.
 
 - **Stack:** PHP 7.4+ y MySQL/MariaDB, sin dependencias. Pensado para hosting compartido con cPanel.
 - **Instalación:** ver [GUIA-INSTALACION.md](GUIA-INSTALACION.md).

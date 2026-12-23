@@ -98,7 +98,7 @@
     catch (e) { if (yo === turno) main.innerHTML = `<p class="u-state" data-error role="alert">${SIN_RED}</p>`; return false; }
     return yo === turno;
   }
-  const UNIDAS = { mismo_ean: 'Mismo EAN', revisada: 'Revisada, sin código', automatica: 'Automática, sin código' };
+  const UNIDAS = { mismo_ean: 'Mismo código de barras', revisada: 'Revisada por una persona', automatica: 'Coinciden marca, nombre y medida' };
   const VERIF = { documentado: ['exact', 'Código documentado'], candidato: ['review', 'Por confirmar'], sin_verificar: ['', 'Sin verificar'] };
   // Precios vigentes, del más bajo al más alto, en las tiendas donde el producto está confirmado y no figura sin stock. Uno por tienda
   function preciosDe(p) {
@@ -176,9 +176,9 @@
     <div class="home">
       <div class="left">
         ${crumb(['Piloto Chile', DATA.resumen ? num(DATA.resumen.total) + ' productos' : 'Catálogo en revisión'])}
-        <h1 class="u-title">¿Dónde está <em>más barato?</em></h1>
-        <p class="lead">Busca lo que quieres comprar y mira cuánto cuesta en cada tienda. USKU compara el mismo producto, no uno parecido.</p>
-        <ol class="steps"><li><b>Busca</b> un producto</li><li><b>Elige</b> marca y tamaño</li><li><b>Compra</b> donde cueste menos</li></ol>
+        <h1 class="u-title">Compra en línea <em>el producto correcto.</em></h1>
+        <p class="lead">Pega el enlace o escribe el nombre de lo que vas a comprar. USKU confirma qué producto es y en qué otras tiendas está exactamente el mismo.</p>
+        <ol class="steps"><li><b>Busca</b> un producto</li><li><b>Confirma</b> que es ese</li><li><b>Compra</b> sin confundirte</li></ol>
         <form class="u-search" role="search" aria-label="Buscar producto" novalidate>
           ${LUPA}
           <input id="q" type="search" name="q" autocomplete="off" placeholder="Nombre, enlace o código" aria-label="Nombre, enlace o código" aria-describedby="feedback" value="${esc(state.consulta)}">
@@ -301,7 +301,7 @@
     main.innerHTML = `
       ${crumb([p.marca, U.nombre(p).replace(/^Leche /, ''), U.medida(p)])}
       <h1 class="page-title">Elige el que <em>buscas.</em></h1>
-      <p class="lead" style="margin:-12px 0 26px">Se vende en ${ops.length} envases distintos. Si te da lo mismo, elige el más barato.</p>
+      <p class="lead" style="margin:-12px 0 26px">Se vende en ${ops.length} envases distintos. Cada uno tiene su propio código.</p>
       ${tablaProductos(ops, ['marca', 'rubro'])}`;
   }
 
@@ -310,15 +310,16 @@
     const p = U.porId(id);
     if (!p) return vista404();
     const ofs = U.ofertasDe(p.id);
-    const unidas = ofs.filter(o => UNIDAS[o.identidad]);
     const herm = hermanos(p);
-    const precios = preciosDe(p), mejor = precios[0], caro = precios[precios.length - 1];
-    let bloque;
-    if (mejor) bloque = `<div class="mejor"><span class="card-label">Precio más bajo</span><p class="mejor-precio"><b>${clp(mejor.precio)}</b> en ${esc(mejor.tienda)}</p>
-        <p class="muted">${caro.precio > mejor.precio ? `Ahorras ${clp(caro.precio - mejor.precio)} frente a ${esc(caro.tienda)}, la más cara.` : precios.length > 1 ? 'Cuesta lo mismo en ' + precios.length + ' tiendas.' : 'Es la única tienda con precio vigente por ahora.'} Visto el ${esc(fechaCorta(mejor.capturado).replace(/\.$/, ''))}.</p>
-        <a class="u-btn" href="${esc(mejor.url)}" target="_blank" rel="noopener">Ver en ${esc(mejor.tienda)} ${EXT}</a></div>`;
-    else if (unidas.length) bloque = `<div class="mejor"><h2>Sin precio vigente</h2><p class="muted">${unidas.length > 1 ? unidas.length + ' tiendas lo venden' : 'Una tienda lo vende'}, pero no tenemos un precio reciente.</p></div>`;
-    else bloque = `<div class="mejor"><h2>Todavía no tenemos su precio</h2><p class="muted">${ofs.length ? 'Hay publicaciones que se parecen, pero falta confirmar que sean este mismo producto.' : 'Ninguna de las tiendas que leemos lo tiene publicado.'}</p></div>`;
+    const precios = preciosDe(p), mejor = precios[0];
+    // Primero qué producto es y en qué se basa cada coincidencia; el precio va después, tienda por tienda
+    const tiendas = f => new Set(ofs.filter(f).map(o => o.tienda)).size, total = tiendas(o => UNIDAS[o.identidad]);
+    const base = Object.keys(UNIDAS).map(k => [tiendas(o => o.identidad === k), UNIDAS[k]]).filter(x => x[0]);
+    const dudosas = tiendas(o => !UNIDAS[o.identidad]);
+    const bloque = `<div class="prueba"><span class="card-label">Identidad</span>
+        <h2>${total > 1 ? `El mismo producto en ${total}&nbsp;tiendas` : total ? 'Confirmado en una tienda' : 'Aún sin tiendas confirmadas'}</h2>
+        ${base.length ? `<ul>${base.map(x => `<li>${CHECK}<span>${x[1]} <small>${x[0] === 1 ? '1 tienda' : x[0] + ' tiendas'}</small></span></li>`).join('')}</ul>` : ''}
+        ${dudosas ? `<p class="muted">${dudosas === 1 ? 'Otra tienda publica' : 'Otras ' + dudosas + ' tiendas publican'} algo parecido. Falta confirmar que sea el mismo.</p>` : total ? '' : '<p class="muted">Ninguna de las tiendas que leemos lo tiene publicado.</p>'}</div>`;
     const eanRow = p.ean
       ? `<code class="u-code">${esc(p.ean)}</code>${p.estadoEan === 'candidato' ? chip('review', 'Candidato') : p.estadoEan === 'sin_verificar' ? chip('', 'Sin verificar') : ''}`
       : chip('', 'No corroborado');
@@ -345,7 +346,7 @@
           ${p.packTienda ? `<p class="u-state" style="margin:-18px 0 24px">Pack armado por la tienda. No se supone que el código de la unidad sea el del pack.</p>` : ''}
         </div>
       </div>
-      ${ofs.some(o => o.identidad !== 'ambigua') ? `<section class="donde"><h2>Precio en cada tienda</h2>${tablaTiendas(p)}</section>` : ''}
+      ${ofs.some(o => o.identidad !== 'ambigua') ? `<section class="donde"><h2>Dónde está el mismo</h2>${tablaTiendas(p)}${mejor && precios.length > 1 ? `<p class="muted">Precio vigente más bajo: ${clp(mejor.precio)} en ${esc(mejor.tienda)}. No incluye despacho.</p>` : ''}</section>` : ''}
       ${herm.length ? `<section class="donde"><h2>En otro envase</h2>${tablaProductos(herm, ['marca', 'rubro'])}</section>` : ''}
       <section id="parecidos"></section>`;
     if (!API_CAT) return;
@@ -357,24 +358,30 @@
     } catch (e) { /* la ficha ya está completa sin esta sección */ }
   }
 
-  function precioCelda(o, p, gana) {
+  function precioCelda(o, p) {
     const pr = (o.precios || []).find(x => x.producto === p.id);
     if (!UNIDAS[o.identidad]) return '<span class="muted">Identidad sin confirmar</span>';
     if (!pr) return '<span class="muted">Sin verificar</span>';
     const stock = { disponible: 'Disponible', sin_stock: 'Sin stock', sin_dato: 'Stock sin dato' }[pr.stock] || pr.stock;
-    return `<b class="price">${clp(pr.precio)}</b>${gana ? ' ' + chip('exact', 'Más barato') : pr.vigente === false ? ' ' + chip('', 'Precio antiguo') : ''}${pr.tipo === 'promocional' ? ' ' + chip('review', 'Promoción') : ''}<span class="note">${esc(stock)} · ${esc(pr.comuna)} · ${esc(fechaCorta(pr.capturado))} · <a href="${esc(pr.fuente)}" target="_blank" rel="noopener">fuente</a>${pr.despacho ? ' · ' + esc(pr.despacho) : ''}</span>`;
+    return `<b class="price">${clp(pr.precio)}</b>${pr.vigente === false ? ' ' + chip('', 'Precio antiguo') : ''}${pr.tipo === 'promocional' ? ' ' + chip('review', 'Promoción') : ''}<span class="note">${esc(stock)} · ${esc(pr.comuna)} · ${esc(fechaCorta(pr.capturado))} · <a href="${esc(pr.fuente)}" target="_blank" rel="noopener">fuente</a>${pr.despacho ? ' · ' + esc(pr.despacho) : ''}</span>`;
+  }
+  // Qué se comparó entre la publicación y la ficha. Solo aparece si el servidor lo entrega
+  function evidenciaTexto(o) {
+    const lista = e => (o.evidencia || []).filter(x => x.estado === e).map(x => x.atributo).join(', ');
+    return [['igual', 'Igual'], ['falta', 'La tienda no lo dice'], ['distinto', 'Distinto']].filter(x => lista(x[0])).map(x => `<span class="note">${x[1]}: ${esc(lista(x[0]))}</span>`).join('');
   }
   function tablaTiendas(p) {
-    const orden = preciosDe(p), lugar = o => { const i = orden.findIndex(x => x.oferta === o.id); return i < 0 ? 99 : i; };
+    // Primero la coincidencia más firme; a igual firmeza, el precio vigente más bajo
+    const firme = Object.keys(UNIDAS), orden = preciosDe(p);
+    const lugar = o => (firme.indexOf(o.identidad) + 1 || 9) * 100 + (orden.findIndex(x => x.oferta === o.id) + 1 || 99);
     const ofs = U.ofertasDe(p.id).filter(o => o.identidad !== 'ambigua').sort((a, b) => lugar(a) - lugar(b));
-    const gana = o => orden.length > 1 && orden[0].precio < orden[orden.length - 1].precio && orden.some(x => x.oferta === o.id && x.precio === orden[0].precio);
     if (!ofs.length) return `<p class="muted" style="margin-bottom:34px">El piloto aún no cuenta con una oferta observada para esta presentación.</p>`;
     return `<table class="t precios">
       <thead><tr><th scope="col">Tienda</th><th scope="col">¿Es el mismo?</th><th scope="col">Precio y stock</th><th scope="col">Fuente</th></tr></thead>
       <tbody>${ofs.map(o => `<tr>
-        <td class="name">${esc(o.tienda)}${o.nota ? `<span class="note">${esc(o.nota)}</span>` : ''}</td>
-        <td data-th="Identidad">${o.identidad === 'mismo_ean' ? `<span class="ok">${CHECK} Mismo EAN</span>` : UNIDAS[o.identidad] ? chip('', UNIDAS[o.identidad]) : chip('review', 'Candidato sin código')}</td>
-        <td data-th="Precio y stock">${precioCelda(o, p, gana(o))}</td>
+        <td class="name">${esc(o.tienda)}${o.titulo ? `<span class="note">Lo publica como «${esc(o.titulo)}»</span>` : ''}${o.nota ? `<span class="note">${esc(o.nota)}</span>` : ''}</td>
+        <td data-th="¿Es el mismo?">${o.identidad === 'mismo_ean' ? `<span class="ok">${CHECK} ${UNIDAS.mismo_ean}</span>` : UNIDAS[o.identidad] ? chip('', UNIDAS[o.identidad]) : chip('review', 'Sin confirmar')}${evidenciaTexto(o)}</td>
+        <td data-th="Precio y stock">${precioCelda(o, p)}</td>
         <td data-th="Fuente"><a class="link" href="${esc(o.url)}" target="_blank" rel="noopener">Abrir ficha ${EXT}</a></td>
       </tr>`).join('')}</tbody></table>`;
   }
@@ -398,7 +405,7 @@
     ps.forEach(x => U.ofertasDe(x.id).filter(o => o.identidad === 'ambigua').forEach(o => { if (!amb.includes(o)) amb.push(o); }));
     amb.forEach(o => cards.push(`<a class="side-card" href="${esc(o.url)}" target="_blank" rel="noopener"><span class="card-label">Envase por confirmar</span><span class="go" aria-hidden="true">↗</span><h3>${esc(o.tienda)}</h3><p>${esc(o.nota)}</p></a>`));
     if (cards.length) html += `<div class="side-cards">${cards.join('')}</div>`;
-    html += `<p class="muted">Los precios no incluyen despacho. «Automática, sin código» significa que coinciden marca, nombre y medida.</p>`;
+    html += `<p class="muted">Los precios no incluyen despacho.</p>`;
     main.innerHTML = html;
     animar();
   }
@@ -571,7 +578,7 @@
 
   /* ---------- Enrutado ---------- */
   const NAV = { '': 'buscar', catalogo: 'catalogo', producto: 'buscar', eleccion: 'buscar', tiendas: 'buscar', empresas: 'empresas', desarrolladores: 'desarrolladores', 'como-funciona': 'como' };
-  const TITULOS = { catalogo: 'Catálogo', '': '¿Dónde está más barato?', producto: 'Producto y precios', eleccion: 'Elige el que buscas', tiendas: 'Tiendas', empresas: 'Revisión de catálogo', desarrolladores: 'Desarrolladores', 'como-funciona': 'Cómo funciona' };
+  const TITULOS = { catalogo: 'Catálogo', '': 'Compra en línea el producto correcto', producto: 'Producto y tiendas', eleccion: 'Elige el que buscas', tiendas: 'Tiendas', empresas: 'Revisión de catálogo', desarrolladores: 'Desarrolladores', 'como-funciona': 'Cómo funciona' };
   function route() {
     const h = location.hash.replace(/^#\/?/, '');
     const [path, qs] = h.split('?');

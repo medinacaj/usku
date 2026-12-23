@@ -307,15 +307,17 @@ main[data-vista=catalogo] .u-search .u-btn{min-height:46px;padding:8px 20px}
   .cat .med{white-space:normal}
 }
 
-/* v0.10 · la ficha parte por el precio */
-.mejor{background:var(--usku-color-panel);border-radius:var(--usku-radius-card);padding:22px 26px 26px;margin:0 0 28px;display:grid;gap:8px;justify-items:start}
-.mejor h2{font-size:26px}
-.mejor-precio{font-size:clamp(18px,1.6vw,22px)}
-.mejor-precio b{font:700 clamp(38px,4.2vw,56px)/1.05 var(--usku-font-heading);letter-spacing:-.05em;margin-right:6px}
-.mejor .u-btn{margin-top:8px}
-.mejor .u-btn .ext{color:inherit}
+/* v0.10 · la ficha parte por la identidad */
+.prueba{background:var(--usku-color-panel);border-radius:var(--usku-radius-card);padding:22px 26px 24px;margin:0 0 28px;display:grid;gap:12px}
+.prueba h2{font-size:clamp(24px,2.2vw,30px)}
+.prueba ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.prueba li{display:flex;gap:10px;align-items:flex-start;font-weight:600;line-height:1.35}
+.prueba li svg{flex:none;width:22px;height:22px;color:var(--usku-color-success)}
+.precios .u-chip{white-space:normal}
+.prueba small{display:block;font-weight:400;font-size:15px;color:var(--usku-color-muted)}
 .donde{margin:44px 0 0}
 .donde h2{font-size:clamp(24px,2.4vw,30px);margin-bottom:18px}
 .donde table.t{margin-bottom:0}
 .precios td{padding-top:14px;padding-bottom:14px;font-size:17px}
 .precios td.name{font-size:20px}
+@media (min-width:1101px){.home .u-title{font-size:clamp(46px,4vw,60px)}.home .u-title em{font-size:1.12em}}

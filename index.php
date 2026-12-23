@@ -10,8 +10,8 @@ header('Content-Type: text/html; charset=utf-8');
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>USKU · ¿Dónde está más barato?</title>
-  <meta name="description" content="Busca un producto y mira cuánto cuesta en cada tienda. USKU compara el mismo producto, no uno parecido.">
+  <title>USKU · Compra en línea el producto correcto</title>
+  <meta name="description" content="Pega el enlace o escribe el nombre de lo que vas a comprar. USKU confirma qué producto es y en qué otras tiendas está exactamente el mismo.">
   <meta name="robots" content="noindex,nofollow">
   <meta name="usku-api" content="api/v1/productos.php">
   <meta name="theme-color" content="#F7F6F1">
