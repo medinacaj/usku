@@ -243,10 +243,15 @@
     $('#cerrar').focus();
   }
 
+  /* ---------- Comprobar una publicación (assets/js/verificar.js) ---------- */
+  const V = API && window.USKUVerificar;
+  const kit = () => { const yo = turno; return { esc, crumb, ARROW, EXT, CHECK, api: API.replace('productos.php', 'resolve-product.php'), vigente: () => yo === turno }; };
+
   // Qué responde: el motor local si la consulta es de las fichas revisadas; si no, el servidor en todo el catálogo
   async function resolver(texto) {
     const raw = texto.trim(), r = U.identificar(raw);
     if (!raw || !API_CAT) return r;
+    if (V && V.tieneEnlace(raw)) return { tipo: 'publicacion' };
     if (r.tipo === 'no_confirmado') {
       if (!r.fuera) return r;
       const d = await pedir({ eans: r.codigo });
@@ -259,6 +264,11 @@
     if (U.esDelPiloto(q) && r.tipo !== 'sin_resultados' && r.tipo !== 'variedad') return r;
     const d = await pedir({ q });
     if (d.total === 1) return { tipo: 'ficha', producto: d.productos[0] };
+    // Un título copiado de una tienda trae palabras de más o de menos: se comprueba dato por dato
+    if (V && q.split(/\s+/).length >= 4) {
+      const c = await V.preguntar(kit(), raw);
+      if (['CONFIRMED', 'CONSISTENT'].includes(c.certainty) || (!d.total && c.certainty === 'MISSING_DATA')) return { tipo: 'publicacion' };
+    }
     if (d.total) return { tipo: 'lista', q };
     // Frases largas («Colun entera de litro, no la sin lactosa»): el motor local entiende exclusiones
     if (r.tipo === 'variedad' || (r.consulta && Object.keys(r.consulta.attrs).length >= 2)) return r;
@@ -275,6 +285,7 @@
     const res = $('#results');
     if (r.tipo === 'vacio') { msg(r.mensaje, true); $('#q').focus(); return; }
     guardarConsulta(texto.trim());
+    if (r.tipo === 'publicacion') { location.hash = V.ruta(texto.trim()); return; }
     if (r.tipo === 'ficha') { location.hash = '#/producto/' + encodeURIComponent(r.producto.id); return; }
     if (r.tipo === 'lista') { location.hash = irCatalogo({ q: r.q }); return; }
     if (r.tipo === 'eleccion') { location.hash = '#/eleccion/' + r.opciones.map(o => o.id).join(','); return; }
@@ -347,8 +358,10 @@
         </div>
       </div>
       ${ofs.some(o => o.identidad !== 'ambigua') ? `<section class="donde"><h2>Dónde está el mismo</h2>${tablaTiendas(p)}${mejor && precios.length > 1 ? `<p class="muted">Precio vigente más bajo: ${clp(mejor.precio)} en ${esc(mejor.tienda)}. No incluye despacho.</p>` : ''}</section>` : ''}
+      ${V ? '<section class="donde" id="comprobar"></section>' : ''}
       ${herm.length ? `<section class="donde"><h2>En otro envase</h2>${tablaProductos(herm, ['marca', 'rubro'])}</section>` : ''}
       <section id="parecidos"></section>`;
+    if (V) V.bloque($('#comprobar'), p.id, kit());
     if (!API_CAT) return;
     const yo = turno;
     try {
@@ -501,6 +514,7 @@
             <button type="button" data-q="/v1/productos?ean=7802920007411">ean inválido</button>
             <button type="button" data-q="/v1/productos?id=CL-LCH-011">id sin EAN</button>
             <button type="button" data-q="/v1/resolve-product?query_title=Leche Colun descremada sin lactosa 1 L">resolver un título</button>
+            <button type="button" data-q="/v1/resolve-product?query_title=Leche Colun entera sin lactosa 1 L&expected_id=CL-LCH-008">¿es el mismo?</button>
           </div>
         </div>
         <div class="assistant">
@@ -509,7 +523,7 @@
           <h3>Si solo recibimos «Colun 1 L»</h3>
           <p>Primero se pregunta por la variedad. Si quedan dos envases posibles, se solicita el código o se muestran ambos. Los campos sin datos se devuelven como null.</p>
           <div class="btns"><a class="link link--action" id="ver-prod" href="#/">Ver producto ${ARROW}</a><a class="link link--action" href="#/como-funciona">Cómo funciona ${ARROW}</a></div>
-          <p class="small">Las consultas por ean o id llegan al servidor (api/v1/productos.php), igual que la búsqueda por texto (q). Las consultas de leche del piloto se resuelven en el navegador para mostrar la ambigüedad. Es solo lectura. Para agentes: <code>POST /v1/resolve-product</code> identifica un título, enlace o código, y <code>GET /v1/canonical-products/{id}/offers</code> compara sus ofertas.</p>
+          <p class="small">Las consultas por ean o id llegan al servidor (api/v1/productos.php), igual que la búsqueda por texto (q). Las consultas de leche del piloto se resuelven en el navegador para mostrar la ambigüedad. Es solo lectura. Para agentes: <code>POST /v1/resolve-product</code> identifica un título, enlace o código. Con <code>expected_id</code> responde si la publicación es ese producto antes de comprarlo. <code>GET /v1/canonical-products/{id}/offers</code> compara sus ofertas.</p>
         </div>
       </div>`;
     const run = async path => {
@@ -528,7 +542,8 @@
       $('#api-out').innerHTML = esc(JSON.stringify(r.body, null, 2)).replace(/(&quot;(precio_clp|stock)&quot;: null)/g, '<span class="k-null">$1</span>');
       const b = r.body;
       let t;
-      if (b.decision) t = { MATCH: `«Es ${b.variant && b.variant.variant_name}. ${b.reason}»`, VARIANT_REQUIRED: `«${b.reason}»` }[b.decision] || `«No puedo confirmarlo. ${b.reason}»`;
+      if (b.expected) t = b.expected.same_product === true ? `«Sí, es el mismo. ${b.expected.reason}»` : b.expected.same_product === false ? `«No lo compro. ${b.expected.reason}»` : `«Antes de comprar necesito más datos. ${b.expected.reason}»`;
+      else if (b.decision) t = { MATCH: `«Es ${b.variant && b.variant.variant_name}. ${b.reason}»`, VARIANT_REQUIRED: `«${b.reason}»` }[b.decision] || `«No puedo confirmarlo. ${b.reason}»`;
       else if (b.id_piloto) t = `«El código corresponde a ${b.envase ? 'la caja ' + b.envase + ' de ' : ''}${b.volumen_ml === 1000 || (b.contenido === 1000 && b.unidad === 'ml') ? 'un litro' : b.volumen_ml ? b.volumen_ml + ' ml' : b.nombre}. ${b.tiendas_mismo_ean.length >= 2 ? 'Dos tiendas indican el mismo EAN.' : b.tiendas_mismo_ean.length ? 'Una tienda indica el mismo EAN.' : 'Aún no hay tiendas con el mismo código.'}${b.estado === 'ean_sin_verificar' ? ' Los datos vienen de una carga sin verificar.' : b.estado === 'ean_candidato' ? ' El EAN es candidato: falta la etiqueta.' : b.estado === 'sin_ean' ? ' No hay EAN corroborado.' : ''} Falta confirmar el precio y la disponibilidad».`;
       else if (b.estado === 'ambiguo') t = `«Hay ${b.opciones.length} presentaciones posibles. Necesito ${b.falta.join(', ')} para elegir una».`;
       else if (b.estado === 'resultados') t = `«Encontré ${b.total} productos posibles. Necesito el código de barras para confirmar uno».`;
@@ -577,8 +592,8 @@
   }
 
   /* ---------- Enrutado ---------- */
-  const NAV = { '': 'buscar', catalogo: 'catalogo', producto: 'buscar', eleccion: 'buscar', tiendas: 'buscar', empresas: 'empresas', desarrolladores: 'desarrolladores', 'como-funciona': 'como' };
-  const TITULOS = { catalogo: 'Catálogo', '': 'Compra en línea el producto correcto', producto: 'Producto y tiendas', eleccion: 'Elige el que buscas', tiendas: 'Tiendas', empresas: 'Revisión de catálogo', desarrolladores: 'Desarrolladores', 'como-funciona': 'Cómo funciona' };
+  const NAV = { '': 'buscar', catalogo: 'catalogo', producto: 'buscar', eleccion: 'buscar', publicacion: 'buscar', tiendas: 'buscar', empresas: 'empresas', desarrolladores: 'desarrolladores', 'como-funciona': 'como' };
+  const TITULOS = { catalogo: 'Catálogo', '': 'Compra en línea el producto correcto', producto: 'Producto y tiendas', eleccion: 'Elige el que buscas', publicacion: '¿Es el mismo producto?', tiendas: 'Tiendas', empresas: 'Revisión de catálogo', desarrolladores: 'Desarrolladores', 'como-funciona': 'Cómo funciona' };
   function route() {
     const h = location.hash.replace(/^#\/?/, '');
     const [path, qs] = h.split('?');
@@ -594,6 +609,7 @@
       case 'catalogo': vistaCatalogo(params); break;
       case 'producto': vistaProducto(decodeURIComponent(arg || '')); break;
       case 'eleccion': vistaEleccion(ids); break;
+      case 'publicacion': if (V) V.vista(main, params, kit()); else vista404(); break;
       case 'tiendas': vistaTiendas(ids); break;
       case 'empresas': vistaEmpresas(); break;
       case 'desarrolladores': vistaDesarrolladores(); break;

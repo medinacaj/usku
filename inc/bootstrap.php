@@ -21,6 +21,7 @@ if (!is_file($cfgFile)) {
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/catalogo.php';
 require_once __DIR__ . '/identidad.php';
+require_once __DIR__ . '/publicacion.php';
 require_once __DIR__ . '/ofertas_auto.php';
 require_once __DIR__ . '/migrar.php';
 

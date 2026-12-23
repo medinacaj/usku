@@ -5,7 +5,7 @@
 declare(strict_types=1);
 define('USKU_ROOT', dirname(__DIR__));
 mb_internal_encoding('UTF-8');
-foreach (['helpers', 'catalogo', 'identidad', 'migrar'] as $f) require USKU_ROOT . "/inc/$f.php";
+foreach (['helpers', 'catalogo', 'identidad', 'publicacion', 'migrar'] as $f) require USKU_ROOT . "/inc/$f.php";
 $ok = 0; $mal = 0;
 function prueba(string $n, $esperado, $real): void { global $ok, $mal; if ($esperado === $real) $ok++; else { $mal++; echo "FALLA $n: esperaba " . json_encode($esperado, JSON_UNESCAPED_UNICODE) . ', dio ' . json_encode($real, JSON_UNESCAPED_UNICODE) . "\n"; } }
 $base = ['id' => 'X', 'categoria' => 'x', 'marca' => 'Marca A', 'nombre' => null, 'variedad' => null, 'grasa' => null, 'linea' => null, 'sabor' => null, 'modelo' => null, 'color' => null, 'capacidad' => null, 'contenido' => null, 'unidad' => null, 'unidades' => 1, 'envase' => null, 'ean' => null];
