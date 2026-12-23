@@ -9,6 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $t = TIENDAS_AUTO[$k];
     if ($accion === 'activar' || $accion === 'pausar') {
         $on = $accion === 'activar' ? 1 : 0;
+        preparar_lecturas($pdo); // una tienda agregada en una actualización todavía no tiene fila
         $pdo->prepare('UPDATE tiendas_auto SET activa = ?, pausa = NULL, fallos = 0, error = NULL, politica = NULL WHERE clave = ?')->execute([$on, $k]);
         registrar('ofertas', $k, $accion, ($on ? 'Activar' : 'Pausar') . ' la lectura automática de ' . $t['nombre']);
         aviso($t['nombre'] . ($on ? ': lectura automática activada.' : ': lectura automática en pausa. Las ofertas ya leídas se conservan.'));
@@ -17,9 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($accion === 'probar') {
         // No guarda nada: muestra lo que responde la tienda
         try {
-            list($n, $b) = pedir_tienda($t['base'] . '/ai.txt');
-            if ($n !== 200) throw new RuntimeException("No se pudo leer la política de uso (código $n).");
-            if (!politica_permite($b)) throw new RuntimeException('La política de uso no autoriza la lectura automática.');
+            if (!tienda_autoriza($t)) throw new RuntimeException('La política de uso no autoriza la lectura automática.');
             $x = leer_pagina($t, $t['ramas'][0], 1, $t['modo'] === 'api' ? coleccion_general($t) : ''); $m = [];
             foreach ($x['productos'] as $c) if (count($m) < 5 && ($d = publicacion_de_tienda($c, $t))) $m[] = $d['titulo'] . ' · $' . number_format($d['precio']['precio_clp'], 0, ',', '.');
             if (!$m) throw new RuntimeException('La tienda respondió, pero sin productos que se puedan leer.');
@@ -40,12 +39,12 @@ $num = function ($x) { return number_format((int)$x, 0, ',', '.'); };
 $limite = date('Y-m-d H:i:s', time() - HORAS_ENTRE_LECTURAS * 3600);
 $st = $pdo->prepare('SELECT COUNT(*) total, COALESCE(SUM(pagina = 1 AND ultima >= ?), 0) hechas, COALESCE(SUM(leidos), 0) leidos, COALESCE(SUM(error IS NOT NULL), 0) errores FROM lecturas WHERE tienda = ?');
 $so = $pdo->prepare("SELECT COUNT(*) FROM ofertas o JOIN comercios c ON c.id = o.comercio_id WHERE c.nombre = ? AND o.sku_comercio IS NOT NULL AND o.identidad IN ('mismo_ean', 'revisada', 'automatica')");
-$comunes = (int)$pdo->query("SELECT COUNT(*) FROM (SELECT op.producto_id FROM oferta_productos op JOIN ofertas o ON o.id = op.oferta_id WHERE o.identidad IN ('mismo_ean', 'revisada', 'automatica') GROUP BY op.producto_id HAVING COUNT(DISTINCT o.comercio_id) > 1) x")->fetchColumn();
+$comunes = (int)$pdo->query("SELECT COUNT(*) FROM (SELECT op.producto_id FROM oferta_productos op JOIN ofertas o ON o.id = op.oferta_id WHERE o.identidad IN ('mismo_ean', 'revisada', 'automatica') GROUP BY op.producto_id HAVING COUNT(DISTINCT o.grupo) > 1) x")->fetchColumn();
 cabecera('Ofertas automáticas', $u, 'ofertas');
 ?>
 <h1>Ofertas automáticas</h1>
 <p class="lead">USKU lee solo los precios de estas tiendas una vez al día y los une con el catálogo. No tienes que subir archivos ni revisar uno por uno.</p>
-<div class="stats"><a class="stat" href="tiendas.php"><b><?= $num($comunes) ?></b><span>productos con precio en más de una tienda</span></a><a class="stat" href="tiendas.php"><b><?= $num($pdo->query("SELECT COUNT(*) FROM ofertas WHERE identidad = 'automatica'")->fetchColumn()) ?></b><span>ofertas leídas automáticamente</span></a></div>
+<div class="stats"><a class="stat" href="tiendas.php"><b><?= $num($comunes) ?></b><span>productos comparables entre empresas distintas</span></a><a class="stat" href="tiendas.php"><b><?= $num($pdo->query("SELECT COUNT(*) FROM ofertas WHERE identidad = 'automatica'")->fetchColumn()) ?></b><span>ofertas leídas automáticamente</span></a></div>
 <?php foreach (TIENDAS_AUTO as $k => $t):
     $a = $autos[$k] ?? ['activa' => 0, 'ultima' => null, 'error' => null, 'pausa' => null];
     $st->execute([$limite, $k]); $l = $st->fetch(); $so->execute([$t['nombre']]); $n = (int)$so->fetchColumn(); ?>
