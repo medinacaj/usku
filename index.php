@@ -54,6 +54,6 @@ header('Content-Type: text/html; charset=utf-8');
   <script src="assets/js/scanner.js?v=6"></script>
   <script src="assets/js/guias.js?v=11"></script>
   <script src="assets/js/verificar.js?v=11"></script>
-  <script src="assets/js/app.js?v=11"></script>
+  <script src="assets/js/app.js?v=12"></script>
 </body>
 </html>

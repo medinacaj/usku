@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS precios (
   despacho VARCHAR(255) NULL,
   usuario_id INT UNSIGNED NULL,
   creado DATETIME NOT NULL,
+  promos VARCHAR(600) NULL,
   KEY k_prod (producto_id, capturado),
   CONSTRAINT fk_precio_oferta FOREIGN KEY (oferta_id) REFERENCES ofertas(id) ON DELETE CASCADE,
   CONSTRAINT fk_precio_prod FOREIGN KEY (producto_id) REFERENCES productos(id) ON DELETE CASCADE ON UPDATE CASCADE

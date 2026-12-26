@@ -12,18 +12,20 @@ const TIENDAS_AUTO = [
         'ramas' => ['lacteos-huevos-y-congelados', 'despensa', 'chocolates-galletas-y-snacks', 'botilleria', 'quesos-y-fiambres', 'carnes-y-pescados', 'panaderia-y-pasteleria', 'frutas-y-verduras', 'comidas-preparadas', 'limpieza', 'cuidado-personal-y-bebe', 'mascotas']],
     // Otro grupo (SMU) y con código de barras: es la tienda que ancla la identidad. No publica robots.txt ni ai.txt; sus términos no restringen la lectura (2026-12-22)
     'unimarc' => ['nombre' => 'Unimarc', 'grupo' => 'SMU', 'base' => 'https://www.unimarc.cl', 'prefijo' => 'UN-', 'modo' => 'datos', 'politica' => 'robots',
-        'ramas' => ['lacteos-huevos-y-refrigerados', 'despensa', 'desayuno-y-dulces', 'bebidas-y-licores', 'limpieza', 'perfumeria', 'bebes-y-ninos', 'congelados', 'quesos-y-fiambres', 'carnes', 'panaderia-y-pasteleria', 'frutas-y-verduras', 'platos-preparados', 'mascotas']],
+        'ramas' => ['lacteos-huevos-y-refrigerados', 'despensa', 'desayuno-y-dulces', 'bebidas-y-licores', 'limpieza', 'perfumeria', 'bebes-y-ninos', 'congelados', 'quesos-y-fiambres', 'carnes', 'panaderia-y-pasteleria', 'frutas-y-verduras', 'platos-preparados', 'mascotas', 'hogar']],
 ];
 /* Categoría de la tienda (sin tildes ni signos) → rubro de USKU */
 const RUBROS_AUTO = [
     'lacteos huevos y congelados' => 'Lácteos y huevos', 'despensa' => 'Despensa', 'chocolates galletas y snacks' => 'Dulces y snacks', 'licores bebidas y aguas' => 'Bebidas', 'botilleria' => 'Bebidas',
     'limpieza' => 'Limpieza y hogar', 'belleza y cuidado personal' => 'Cuidado personal', 'cuidado personal y bebe' => 'Cuidado personal', 'bebe y jugueteria' => 'Bebé', 'farmacia' => 'Farmacia',
     'quesos y fiambres' => 'Carnes y embutidos', 'carnes y pescados' => 'Carnes y embutidos', 'panaderia y pasteleria' => 'Panadería', 'frutas y verduras' => 'Frutas y verduras', 'mascotas' => 'Mascotas',
-    'lacteos huevos y refrigerados' => 'Lácteos y huevos', 'desayuno y dulces' => 'Dulces y snacks', 'bebidas y licores' => 'Bebidas', 'perfumeria' => 'Cuidado personal', 'bebes y ninos' => 'Bebé', 'congelados' => 'Congelados', 'carnes' => 'Carnes y embutidos',
+    'lacteos huevos y refrigerados' => 'Lácteos y huevos', 'desayuno y dulces' => 'Dulces y snacks', 'bebidas y licores' => 'Bebidas', 'perfumeria' => 'Cuidado personal', 'bebes y ninos' => 'Bebé', 'congelados' => 'Congelados', 'carnes' => 'Carnes y embutidos', 'hogar' => 'Limpieza y hogar',
 ];
 const TOPE_API = 10000;
 const HORAS_ENTRE_LECTURAS = 22;
 const DIAS_VIGENCIA_AUTO = 3; // lo leído a diario caduca pronto: si la tienda deja de responder, su precio no compite
+// Condición que la tienda informa → quién puede usar la oferta. Lo que no está acá no se guarda: no se sabría a quién le sirve
+const CONDICIONES_CENCOSUD = ['ALL|ALL' => 'todos', 'ALL|PRIME_USER' => 'prime', 'CENCOSUD_CARD|ALL' => 'tarjeta'];
 const PAUSA_AUTO = 2;         // segundos entre consultas a una misma tienda
 class TiendaNoDisponible extends RuntimeException {}
 
@@ -102,14 +104,20 @@ function leer_pagina(array $t, string $rama, int $pagina, string $coleccion): ar
         if ($d === null) throw new RuntimeException("La página de la categoría no trae los productos esperados (código $n).");
         $l = $d['availableProducts']; $total = (int)($d['resource'] ?? 0);
         if (!$l && $pagina === 1) throw new RuntimeException('La categoría respondió sin productos.');
-        return ['productos' => array_values(array_filter(array_map('producto_datos', $l))), 'total' => $total, 'fin' => (!$l && empty($d['notAvailableProducts'])) || $pagina * 50 >= $total];
+        // Los agotados también se anotan: la tienda los vende y dice cuánto cuestan
+        $a = array_map('producto_agotado', array_values((array)($d['notAvailableProducts'] ?? [])));
+        return ['productos' => array_values(array_filter(array_merge(array_map('producto_datos', $l), $a))), 'total' => $total, 'fin' => (!$l && empty($d['notAvailableProducts'])) || $pagina * 50 >= $total];
     }
     list($n, $b) = pedir_o_fallar($t['base'] . '/' . $rama . ($pagina > 1 ? '?page=' . $pagina : ''));
     if ($n === 404 && $pagina > 1) return ['productos' => [], 'total' => 0, 'fin' => true];
     if ($n !== 200) throw new RuntimeException("La página de la categoría no está disponible (código $n).");
     $l = lista_estructurada($b);
+    // «1038 productos»: una página intermedia puede traer menos de 40, así que el final lo marca el total y no el largo de la página
+    $total = preg_match('/([\d.]+)(?:<!-- -->|\s)+productos/u', $b, $m) ? (int)str_replace('.', '', $m[1]) : 0;
+    if ($l === null && $pagina > 1 && ($pagina - 1) * 40 >= $total) return ['productos' => [], 'total' => $total, 'fin' => true];
     if ($l === null) throw new RuntimeException('La página no trae la lista de productos esperada.');
-    return ['productos' => array_values(array_filter(array_map(function ($x) use ($rama) { return producto_pagina($x, $rama); }, $l))), 'total' => 0, 'fin' => count($l) < 40];
+    $promos = promociones_pagina($b);
+    return ['productos' => array_values(array_filter(array_map(function ($x) use ($rama, $promos) { return producto_pagina($x, $rama, $promos); }, $l))), 'total' => $total, 'fin' => !$l || (count($l) < 40 && $pagina * 40 >= $total)];
 }
 function consultar_api(array $t, array $q): array {
     list($n, $b) = pedir_o_fallar($t['base'] . '/api/catalog', $q);
@@ -125,11 +133,34 @@ function coleccion_general(array $t): string {
     arsort($n);
     return (string)array_key_first($n);
 }
+/* Ofertas que no paga cualquiera por una unidad: socios, cierta tarjeta o «lleva 4». Van aparte y nunca reemplazan al precio normal.
+   Cada una: cantidad, total por esa cantidad y quién puede usarla (todos, club, prime, tarjeta) */
+function promociones(array $lista, int $precio): array {
+    $m = [];
+    foreach ($lista as list($n, $total, $quien)) {
+        // Solo cuenta si cada unidad sale más barata que comprando una
+        if ($quien === null || $n < 1 || $n > 100 || $total < 1 || $total >= $n * $precio || ($n === 1 && $quien === 'todos')) continue;
+        if (!isset($m["$quien|$n"]) || $total < $m["$quien|$n"]['total']) $m["$quien|$n"] = ['cantidad' => $n, 'total' => $total, 'quien' => $quien];
+    }
+    ksort($m);
+    return array_slice(array_values($m), 0, 6);
+}
+/* Jumbo y Santa Isabel: nominal y percentual rebajan una unidad; mx es «4 por $5.000»; mxn, «4x3» */
+function promociones_cencosud($l, int $precio): array {
+    $x = [];
+    foreach (is_array($l) ? $l : [] as $o) {
+        if (!is_array($o)) continue;
+        $varias = in_array($o['type'] ?? '', ['mx', 'mxn'], true);
+        if (!$varias && !in_array($o['type'] ?? '', ['nominal', 'percentual'], true)) continue;
+        $x[] = [$varias ? (int)($o['mQuantity'] ?? 0) : 1, (int)round((float)($o[$varias ? 'value' : 'unitPrice'] ?? 0)), CONDICIONES_CENCOSUD[($o['paymentMethods'] ?? '') . '|' . ($o['userProperties'] ?? '')] ?? null];
+    }
+    return promociones($x, $precio);
+}
 function producto_api($p): ?array {
     $i = is_array($p) ? ($p['items'][0] ?? null) : null;
     // Lo que se vende al peso trae el precio por fracción de kilo: no es comparable
     if (!is_array($i) || count($p['items']) !== 1 || ($i['measurementUnit'] ?? 'un') !== 'un' || (float)($i['unitMultiplier'] ?? 1) !== 1.0 || !empty($p['isMarketplace'])) return null;
-    return ['titulo' => $i['name'] ?? '', 'marca' => $p['brand'] ?? '', 'url' => '/' . ($p['slug'] ?? '') . '/p', 'precio' => $i['price'] ?? 0, 'lista' => $i['listPrice'] ?? 0, 'stock' => $i['stock'] ?? null, 'categorias' => (array)($p['categoryNames'] ?? [])];
+    return ['titulo' => $i['name'] ?? '', 'marca' => $p['brand'] ?? '', 'url' => '/' . ($p['slug'] ?? '') . '/p', 'precio' => $i['price'] ?? 0, 'lista' => $i['listPrice'] ?? 0, 'promos' => promociones_cencosud($i['promotions'] ?? [], (int)($i['price'] ?? 0)), 'stock' => $i['stock'] ?? null, 'categorias' => (array)($p['categoryNames'] ?? [])];
 }
 function lista_estructurada(string $html): ?array {
     $pos = 0;
@@ -141,12 +172,41 @@ function lista_estructurada(string $html): ?array {
     }
     return null;
 }
-function producto_pagina($x, string $rama): ?array {
+/* Los datos estructurados no dicen «lleva 4»: esas ofertas vienen en los datos con que la misma página dibuja sus tarjetas. Devuelve dirección → promociones */
+function promociones_pagina(string $html): array {
+    $s = ''; $pos = 0; $marca = 'self.__next_f.push([1,'; $out = [];
+    while (($a = strpos($html, $marca, $pos)) !== false) {
+        $a += strlen($marca); $f = strpos($html, '])</script>', $a);
+        if ($f === false) break;
+        $s .= (string)json_decode(substr($html, $a, $f - $a)); $pos = $f;
+    }
+    $pos = 0; $previo = 0; $clave = '"promotions":[';
+    while (($a = strpos($s, $clave, $pos)) !== false) {
+        $a += strlen($clave) - 1; $pos = $a; $d = strrpos(substr($s, 0, $a), '"slug":"'); $f = fin_lista($s, $a);
+        // La dirección tiene que ser de este producto y no del anterior
+        if ($d === false || $d < $previo || $f === null) continue;
+        $d += 8; $l = json_decode(substr($s, $a, $f - $a + 1), true); $pos = $previo = $f;
+        if (is_array($l)) $out[substr($s, $d, strpos($s, '"', $d) - $d)] = $l;
+    }
+    return $out;
+}
+/* Dónde cierra la lista que abre en $i, saltando los textos entre comillas */
+function fin_lista(string $s, int $i): ?int {
+    $n = 0;
+    for ($i += strcspn($s, '["', $i); $i < strlen($s); $i += 1 + strcspn($s, '[]"', $i + 1)) {
+        if ($s[$i] === '"') { for ($i++; $i < strlen($s) && $s[$i] !== '"'; $i++) if ($s[$i] === '\\') $i++; continue; }
+        $n += $s[$i] === '[' ? 1 : -1;
+        if (!$n) return $i;
+    }
+    return null;
+}
+function producto_pagina($x, string $rama, array $promos = []): ?array {
     if (!is_array($x) || ($x['offers']['priceCurrency'] ?? '') !== 'CLP') return null;
     $lista = 0;
     foreach ((array)($x['offers']['priceSpecification'] ?? []) as $e) if (strpos((string)($e['priceType'] ?? ''), 'StrikethroughPrice') !== false) $lista = $e['price'] ?? 0;
     $s = (string)($x['offers']['availability'] ?? '');
-    return ['titulo' => $x['name'] ?? '', 'marca' => $x['brand']['name'] ?? '', 'url' => $x['url'] ?? '', 'precio' => $x['offers']['price'] ?? 0, 'lista' => $lista,
+    $dir = preg_match('#/([^/?\#]+)/p$#', (string)($x['url'] ?? ''), $m) ? $m[1] : '';
+    return ['titulo' => $x['name'] ?? '', 'marca' => $x['brand']['name'] ?? '', 'url' => $x['url'] ?? '', 'precio' => $x['offers']['price'] ?? 0, 'lista' => $lista, 'promos' => promociones_cencosud($promos[$dir] ?? [], (int)($x['offers']['price'] ?? 0)),
         'stock' => strpos($s, 'InStock') !== false ? true : (strpos($s, 'OutOfStock') !== false ? false : null), 'categorias' => [str_replace('-', ' ', $rama)]];
 }
 /* La página trae los mismos datos que muestra, en un bloque JSON */
@@ -157,16 +217,25 @@ function datos_pagina(string $html): ?array {
     foreach ((array)($d['props']['pageProps']['dehydratedState']['queries'] ?? []) as $q) if (is_array($q['state']['data']['availableProducts'] ?? null)) return $q['state']['data'];
     return null;
 }
+/* Un agotado viene sin unidad de venta. Solo sirve si trae código de barras de fábrica: así no se cuela algo vendido al peso */
+function producto_agotado($p): ?array {
+    $x = is_array($p) && in_array($p['measurementUnit'] ?? '', ['', 'un'], true) ? producto_datos(['measurementUnit' => 'un', 'unitMultiplier' => 1] + $p) : null;
+    return $x && $x['ean'] !== '' ? ['stock' => false] + $x : null;
+}
 function producto_datos($p): ?array {
     if (!is_array($p) || ($p['measurementUnit'] ?? '') !== 'un' || (float)($p['unitMultiplier'] ?? 1) !== 1.0) return null;
     $pesos = function ($x): int { return is_string($x) && preg_match('/^\$\s?(\d{1,3}(?:\.\d{3})*|\d+)$/', trim($x), $m) ? (int)str_replace('.', '', $m[1]) : 0; };
     $d = (array)($p['priceDetail'] ?? []); $lista = $pesos($d['listPrice'] ?? ''); $precio = $lista; $rebaja = $pesos($d['discountPrice'] ?? '');
-    // Vale el precio que paga cualquiera por una unidad: no los de socios («Club»), ni con cierto medio de pago, ni «lleva 3»
-    $club = stripos((string)($d['promotionalTag']['text'] ?? ''), 'exclusivo .cl') === false && !empty($d['promotionalTag']['text']);
-    if ($rebaja && $rebaja < $lista && ($d['promotionType'] ?? '') === 'percentage' && !$club && empty($d['membership']) && empty($d['paymentMethod']) && empty($d['itemsRequiredForPromotion'])) $precio = $rebaja;
+    // El precio es el que paga cualquiera por una unidad. Lo de socios («Club») y «lleva 3» se guarda aparte; con cierto medio de pago, no se guarda
+    $e = mb_strtolower((string)($d['promotionalTag']['text'] ?? '')); $tipo = $d['promotionType'] ?? ''; $promos = [];
+    $quien = $e === '' || strpos($e, 'exclusivo .cl') !== false ? 'todos' : (strpos($e, 'club') !== false ? 'club' : null);
+    if (!empty($d['membership']) || !empty($d['paymentMethod'])) $quien = null;
+    if (in_array($tipo, ['percentage', 'price'], true) && empty($d['itemsRequiredForPromotion']) && $rebaja && $rebaja < $lista) {
+        if ($quien === 'todos') $precio = $rebaja; else $promos[] = [1, $rebaja, $quien];
+    } elseif ($tipo === 'mx$' && preg_match('/^(\d+)\s*x\s*(\$.+)$/i', trim((string)($d['discountPrice'] ?? '')), $m)) $promos[] = [(int)$m[1], $pesos($m[2]), $quien];
     // Los códigos que empiezan en 2 son internos de cada tienda
     $ean = (string)($p['ean'] ?? ''); if (!ean_valido($ean) || strlen($ean) < 8 || (strlen($ean) === 13 && $ean[0] === '2') || (strlen($ean) === 12 && $ean[0] === '2')) $ean = '';
-    return ['titulo' => $p['name'] ?? '', 'marca' => $p['brand'] ?? '', 'url' => $p['slug'] ?? '', 'precio' => $precio, 'lista' => $lista, 'ean' => $ean,
+    return ['titulo' => $p['name'] ?? '', 'marca' => $p['brand'] ?? '', 'url' => $p['slug'] ?? '', 'precio' => $precio, 'lista' => $lista, 'promos' => promociones($promos, $precio), 'ean' => $ean,
         'stock' => isset($p['sellers'][0]['availableQuantity']) ? (int)$p['sellers'][0]['availableQuantity'] > 0 : null, 'categorias' => array_values(array_filter(explode('/', (string)($p['categories'][0] ?? '')), 'strlen'))];
 }
 function rubro_automatico(array $categorias, string $titulo): string {
@@ -192,16 +261,18 @@ function publicacion_de_tienda(array $x, array $t): ?array {
     list($d, $err) = fila_publicacion(['comercio' => $t['nombre'], 'titulo' => $titulo, 'url' => $url, 'marca' => $s('marca'), 'sku' => substr(sha1($m[1]), 0, 12), 'ean' => $s('ean'),
         'precio_clp' => (string)(int)round((float)$precio), 'tipo' => $lista > (float)$precio ? 'promocional' : 'normal',
         'stock' => $x['stock'] === null ? 'sin_dato' : ($x['stock'] ? 'disponible' : 'sin_stock'), 'capturado' => ahora(), 'rubro' => rubro_automatico($cat, $titulo), 'categoria' => mb_strtolower($cat[1] ?? $cat[0] ?? '')]);
-    return $err ? null : $d;
+    if ($err) return null;
+    $d['precio']['promos'] = empty($x['promos']) ? null : json_encode($x['promos']);
+    return $d;
 }
 
 /* ---------- Guardar sin pedir revisión ---------- */
 /* Mismo precio que la última vez: solo se renueva la fecha. Así el historial guarda cambios y no copias diarias */
 function anotar_precio(PDO $pdo, int $oferta, string $producto, ?array $d): void {
     if (!$d) return;
-    $st = $pdo->prepare('SELECT id, precio_clp, tipo, stock, comuna FROM precios WHERE oferta_id = ? AND producto_id = ? ORDER BY capturado DESC, id DESC LIMIT 1');
+    $st = $pdo->prepare('SELECT id, precio_clp, tipo, stock, comuna, promos FROM precios WHERE oferta_id = ? AND producto_id = ? ORDER BY capturado DESC, id DESC LIMIT 1');
     $st->execute([$oferta, $producto]); $u = $st->fetch();
-    if ($u && (int)$u['precio_clp'] === $d['precio_clp'] && $u['tipo'] === $d['tipo'] && $u['stock'] === $d['stock'] && $u['comuna'] === $d['comuna']) $pdo->prepare('UPDATE precios SET capturado = ? WHERE id = ?')->execute([$d['capturado'], $u['id']]);
+    if ($u && (int)$u['precio_clp'] === $d['precio_clp'] && $u['tipo'] === $d['tipo'] && $u['stock'] === $d['stock'] && $u['comuna'] === $d['comuna'] && $u['promos'] === ($d['promos'] ?? null)) $pdo->prepare('UPDATE precios SET capturado = ? WHERE id = ?')->execute([$d['capturado'], $u['id']]);
     else guardar_precio(['oferta_id' => $oferta, 'producto_id' => $producto] + $d, ['id' => null]);
 }
 function sin_contradiccion(array $d, array $p, float $minimo): bool {
