@@ -16,6 +16,14 @@ Parte de un solo producto (nombre, enlace o código de barras) y confirma cuál 
 - **Pruebas de identidad:** `php tests/identidad.php` (con `USKU_DSN` revisa además 1.000 fichas del catálogo).
 - **Pruebas del motor:** `node tests/motor.js` (P01–P15, C01–C20, lote CSV y otras categorías con datos sintéticos).
 
+## Ofertas con condiciones (0.12)
+
+- `precios.promos` (JSON, esquema 7) guarda lo que no paga cualquiera por una unidad: `cantidad`, `total` y `quien` (`todos`, `club` = Club Unimarc, `prime` = Jumbo Prime, `tarjeta` = Tarjeta Cencosud). `precio_clp` no cambia de significado y el «precio más bajo» no las cuenta.
+- Si cambia la oferta se agrega una fila a `precios`, igual que con el precio: sirve como historial.
+- Una condición que no se reconoce no se guarda. Tampoco una oferta que no abarata la unidad.
+- Unimarc: `priceDetail`. Jumbo: `items[0].promotions`. Santa Isabel: las mismas `promotions`, dentro de los datos con que la página dibuja sus tarjetas (`promociones_pagina`). Formatos vistos el 2026-12-26.
+- API: `conditional_offers` en las ofertas canónicas y `ofertas_con_condicion` en `api/v1/productos.php`.
+
 ## Certeza de una publicación (0.11)
 
 - `inc/publicacion.php` responde si una publicación de internet es exactamente un producto. Vistas en `assets/js/verificar.js` (`#/publicacion?t=…&es=ID`). Pruebas: `php tests/publicacion.php`.
@@ -28,7 +36,7 @@ Parte de un solo producto (nombre, enlace o código de barras) y confirma cuál 
 
 - `inc/ofertas_auto.php` (lectura y unión), `cron/ofertas.php` (Cron de cPanel), `admin/ofertas.php` (activar, probar, avance). Pruebas: `php tests/ofertas.php` con una base desechable.
 - Fuentes: Unimarc (grupo SMU), y Jumbo y Santa Isabel (ambas Cencosud: entre sí no confirman nada).
-  - Unimarc: datos `__NEXT_DATA__` de `/category/…?page=N`, 50 por página, **con código de barras**. No publica `robots.txt` ni `ai.txt` (404) y sus términos no restringen la lectura (2026-12-22). Cada semana se vuelve a leer `robots.txt` y se respeta lo que excluya. Se usa el precio que paga cualquiera por una unidad: no los de «Club Unimarc» ni «lleva N». Los códigos que empiezan en 2 son internos y se descartan.
+  - Unimarc: datos `__NEXT_DATA__` de `/category/…?page=N`, 50 por página, **con código de barras**. No publica `robots.txt` ni `ai.txt` (404) y sus términos no restringen la lectura (2026-12-22). Cada semana se vuelve a leer `robots.txt` y se respeta lo que excluya. El precio es el que paga cualquiera por una unidad; ver «Ofertas con condiciones». Los agotados se guardan si traen precio y código de fábrica. Los códigos que empiezan en 2 son internos y se descartan.
   - Cuando Unimarc nombra igual (marca, nombre y medida) un producto que Jumbo o Santa Isabel dejaron en ficha propia, esas ofertas pasan a la ficha con código de barras (`absorber_fichas`, método `GTIN_TITLE`).
 - Jumbo y Santa Isabel: su `ai.txt` permite scraping con atribución. Comprobado en sus sitios el 2026-12-22. No entregan código de barras.
   - Jumbo: `POST /api/catalog` (publicada en su `openapi.json`, sin clave). La respuesta real difiere de la documentada: datos en `items[0]`, colecciones numeradas, 100 por consulta y las primeras 10.000 posiciones. Se recorre por precio ascendente y descendente.

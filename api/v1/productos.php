@@ -43,7 +43,7 @@ if (!$p || !$p['activo']) salir(404, ['estado' => 'sin_resultados']);
 $st = $pdo->prepare('SELECT o.* FROM ofertas o JOIN oferta_productos op ON op.oferta_id = o.id WHERE op.producto_id = ? ORDER BY o.id');
 $st->execute([$p['id']]);
 $tiendas = [];
-$pr = $pdo->prepare('SELECT precio_clp, tipo, stock, comuna, capturado, fuente_url FROM precios WHERE oferta_id = ? AND producto_id = ? ORDER BY capturado DESC, id DESC LIMIT 1');
+$pr = $pdo->prepare('SELECT precio_clp, tipo, stock, comuna, capturado, fuente_url, promos FROM precios WHERE oferta_id = ? AND producto_id = ? ORDER BY capturado DESC, id DESC LIMIT 1');
 foreach ($st->fetchAll() as $o) {
     $precio = null;
     if (in_array($o['identidad'], ['mismo_ean', 'revisada', 'automatica'], true)) { $pr->execute([$o['id'], $p['id']]); $precio = $pr->fetch() ?: null; }
@@ -51,7 +51,7 @@ foreach ($st->fetchAll() as $o) {
         'tienda' => $o['tienda'], 'grupo' => $o['grupo'], 'identidad' => $o['identidad'], 'url' => $o['url'],
         'precio_clp' => $precio ? (int)$precio['precio_clp'] : null, 'tipo_precio' => $precio['tipo'] ?? null,
         'stock' => $precio['stock'] ?? null, 'comuna' => $precio['comuna'] ?? null, 'capturado' => $precio['capturado'] ?? null,
-        'fuente_precio' => $precio['fuente_url'] ?? null,
+        'fuente_precio' => $precio['fuente_url'] ?? null, 'ofertas_con_condicion' => promos_de($precio['promos'] ?? null),
     ];
 }
 $confirmadas = array_values(array_filter($tiendas, function ($t) { return $t['identidad'] === 'mismo_ean'; }));

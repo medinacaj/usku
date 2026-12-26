@@ -104,7 +104,7 @@
   function preciosDe(p) {
     const por = new Map();
     U.ofertasDe(p.id).filter(o => UNIDAS[o.identidad]).forEach(o => (o.precios || []).forEach(x => {
-      if (x.producto === p.id && x.vigente && x.stock !== 'sin_stock' && !(por.has(o.tienda) && por.get(o.tienda).precio <= x.precio)) por.set(o.tienda, { precio: x.precio, tienda: o.tienda, url: o.url, capturado: x.capturado, oferta: o.id });
+      if (x.producto === p.id && x.vigente && x.stock !== 'sin_stock' && !(por.has(o.tienda) && por.get(o.tienda).precio <= x.precio)) por.set(o.tienda, { precio: x.precio, tienda: o.tienda, url: o.url, capturado: x.capturado, oferta: o.id, promos: (x.promos || []).length });
     }));
     return Array.from(por.values()).sort((a, b) => a.precio - b.precio || a.tienda.localeCompare(b.tienda));
   }
@@ -357,7 +357,7 @@
           ${p.packTienda ? `<p class="u-state" style="margin:-18px 0 24px">Pack armado por la tienda. No se supone que el código de la unidad sea el del pack.</p>` : ''}
         </div>
       </div>
-      ${ofs.some(o => o.identidad !== 'ambigua') ? `<section class="donde"><h2>Dónde está el mismo</h2>${tablaTiendas(p)}${mejor && precios.length > 1 ? `<p class="muted">Precio vigente más bajo: ${clp(mejor.precio)} en ${esc(mejor.tienda)}. No incluye despacho.</p>` : ''}</section>` : ''}
+      ${ofs.some(o => o.identidad !== 'ambigua') ? `<section class="donde"><h2>Dónde está el mismo</h2>${tablaTiendas(p)}${mejor && precios.length > 1 ? `<p class="muted">Precio vigente más bajo: ${clp(mejor.precio)} en ${esc(mejor.tienda)}. ${precios.some(x => x.promos) ? 'No cuenta las ofertas de socios ni por cantidad. ' : ''}No incluye despacho.</p>` : ''}</section>` : ''}
       ${V ? '<section class="donde" id="comprobar"></section>' : ''}
       ${herm.length ? `<section class="donde"><h2>En otro envase</h2>${tablaProductos(herm, ['marca', 'rubro'])}</section>` : ''}
       <section id="parecidos"></section>`;
@@ -371,12 +371,15 @@
     } catch (e) { /* la ficha ya está completa sin esta sección */ }
   }
 
+  // Ofertas con condiciones: cuántas hay que llevar y quién puede usarlas
+  const QUIEN = { todos: 'para cualquiera', club: 'con Club Unimarc', prime: 'con Jumbo Prime', tarjeta: 'con Tarjeta Cencosud' };
+  const promos = pr => (pr.promos || []).map(x => `<span class="note"><b>${x.cantidad > 1 ? `Llevando ${x.cantidad}: ${clp(x.total)}` : clp(x.total)}</b>${x.cantidad > 1 ? ` (${clp(x.unidad)} cada uno)` : ''} ${esc(QUIEN[x.quien] || 'con condiciones')}</span>`).join('');
   function precioCelda(o, p) {
     const pr = (o.precios || []).find(x => x.producto === p.id);
     if (!UNIDAS[o.identidad]) return '<span class="muted">Identidad sin confirmar</span>';
     if (!pr) return '<span class="muted">Sin verificar</span>';
     const stock = { disponible: 'Disponible', sin_stock: 'Sin stock', sin_dato: 'Stock sin dato' }[pr.stock] || pr.stock;
-    return `<b class="price">${clp(pr.precio)}</b>${pr.vigente === false ? ' ' + chip('', 'Precio antiguo') : ''}${pr.tipo === 'promocional' ? ' ' + chip('review', 'Promoción') : ''}<span class="note">${esc(stock)} · ${esc(pr.comuna)} · ${esc(fechaCorta(pr.capturado))} · <a href="${esc(pr.fuente)}" target="_blank" rel="noopener">fuente</a>${pr.despacho ? ' · ' + esc(pr.despacho) : ''}</span>`;
+    return `<b class="price">${clp(pr.precio)}</b>${pr.vigente === false ? ' ' + chip('', 'Precio antiguo') : ''}${pr.tipo === 'promocional' ? ' ' + chip('review', 'Promoción') : ''}${promos(pr)}<span class="note">${esc(stock)} · ${esc(pr.comuna)} · ${esc(fechaCorta(pr.capturado))} · <a href="${esc(pr.fuente)}" target="_blank" rel="noopener">fuente</a>${pr.despacho ? ' · ' + esc(pr.despacho) : ''}</span>`;
   }
   // Qué se comparó entre la publicación y la ficha. Solo aparece si el servidor lo entrega
   function evidenciaTexto(o) {

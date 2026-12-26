@@ -75,7 +75,7 @@ cabecera('Ofertas automáticas', $u, 'ofertas');
   <p class="muted small">Cada ejecución avanza unos minutos y sigue donde quedó. Cada producto se vuelve a leer una vez al día.</p>
 </div>
 <h2>Cómo decide</h2>
-<p class="muted">Une dos publicaciones cuando coinciden el código de barras, o la marca, el nombre y la medida. Entre tiendas del mismo grupo basta el nombre idéntico con la misma marca. Lo que se vende al peso (a granel) no se incluye. Si algo difiere o falta, deja el producto en una ficha aparte: así evita mezclar precios de productos distintos. Un precio que lleva más de <?= DIAS_VIGENCIA_AUTO ?> días sin leerse deja de competir como mejor oferta.</p>
+<p class="muted">Une dos publicaciones cuando coinciden el código de barras, o la marca, el nombre y la medida. Entre tiendas del mismo grupo basta el nombre idéntico con la misma marca. El precio es siempre el que paga cualquiera por una unidad; los de Club Unimarc, Jumbo Prime o tarjeta y las ofertas «lleva 2» se guardan aparte, con su condición. Lo que se vende al peso (a granel) no se incluye. Si algo difiere o falta, deja el producto en una ficha aparte: así evita mezclar precios de productos distintos. Un precio que lleva más de <?= DIAS_VIGENCIA_AUTO ?> días sin leerse deja de competir como mejor oferta.</p>
 <script>
 document.querySelectorAll('[data-leer]').forEach(b => b.onclick = async () => {
   const k = b.dataset.leer, txt = document.querySelector('[data-estado="' + k + '"]'), s = { precio: 0, unida: 0, ficha: 0 };

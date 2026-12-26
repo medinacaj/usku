@@ -108,9 +108,15 @@ function validar_precio(array $r, array $oferta): array {
              'despacho' => trim((string)($r['despacho'] ?? '')) !== '' ? mb_substr(trim((string)$r['despacho']), 0, 255) : null], null];
 }
 function guardar_precio(array $d, array $u): int {
-    db()->prepare('INSERT INTO precios (oferta_id, producto_id, precio_clp, tipo, stock, comuna, capturado, fuente_url, despacho, usuario_id, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-        ->execute([$d['oferta_id'], $d['producto_id'], $d['precio_clp'], $d['tipo'], $d['stock'], $d['comuna'], $d['capturado'], $d['fuente_url'], $d['despacho'], $u['id'], ahora()]);
+    db()->prepare('INSERT INTO precios (oferta_id, producto_id, precio_clp, tipo, stock, comuna, capturado, fuente_url, despacho, usuario_id, creado, promos) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+        ->execute([$d['oferta_id'], $d['producto_id'], $d['precio_clp'], $d['tipo'], $d['stock'], $d['comuna'], $d['capturado'], $d['fuente_url'], $d['despacho'], $u['id'], ahora(), $d['promos'] ?? null]);
     return (int)db()->lastInsertId();
+}
+
+/* Ofertas con condiciones guardadas junto a un precio, con lo que sale cada unidad */
+function promos_de(?string $json): array {
+    $l = $json ? json_decode($json, true) : null;
+    return array_map(function ($x) { return $x + ['unidad' => (int)round($x['total'] / $x['cantidad'])]; }, is_array($l) ? $l : []);
 }
 
 /* ---------- Lectura ---------- */
@@ -213,7 +219,7 @@ function observaciones_js(array $ids, bool $conEvidencia = false): array {
         $k = $pr['oferta_id'] . '|' . $pr['producto_id'];
         if (isset($precios[$k])) continue;
         $precios[$k] = ['producto' => $pr['producto_id'], 'precio' => (int)$pr['precio_clp'], 'tipo' => $pr['tipo'], 'stock' => $pr['stock'],
-            'comuna' => $pr['comuna'], 'capturado' => $pr['capturado'], 'fuente' => $pr['fuente_url'], 'despacho' => $pr['despacho'],
+            'comuna' => $pr['comuna'], 'capturado' => $pr['capturado'], 'fuente' => $pr['fuente_url'], 'despacho' => $pr['despacho'], 'promos' => promos_de($pr['promos']),
             'vigente' => $pr['capturado'] >= date('Y-m-d H:i:s', time() - (int)$dias[$pr['oferta_id']] * 86400)];
     }
     $fichas = [];
