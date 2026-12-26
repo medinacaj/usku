@@ -3,7 +3,7 @@
    Se ejecuta solo la primera vez que alguien abre el sitio después de actualizar. */
 declare(strict_types=1);
 
-const ESQUEMA = 6;
+const ESQUEMA = 7;
 
 function esquema_actual(PDO $pdo): int {
     try {
@@ -25,6 +25,7 @@ function migrar(PDO $pdo): void {
         if (esquema_actual($pdo) < 4) migrar_4($pdo);
         if (esquema_actual($pdo) < 5) migrar_5($pdo);
         if (esquema_actual($pdo) < 6) migrar_6($pdo);
+        if (esquema_actual($pdo) < 7) migrar_7($pdo);
     } finally {
         $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([substr($candado, 0, 60)]);
     }
@@ -103,6 +104,13 @@ function migrar_6(PDO $pdo): void {
     if (!esquema_tiene($pdo, 'precios', 'índice', 'k_oferta_fecha')) $pdo->exec('ALTER TABLE precios ADD INDEX k_oferta_fecha (oferta_id, capturado)');
     preparar_lecturas($pdo);
     guardar_ajuste($pdo, 'esquema', '6');
+}
+
+/* 0.12: ofertas de socios y por cantidad, junto al precio de una unidad */
+function migrar_7(PDO $pdo): void {
+    if (!esquema_tiene($pdo, 'precios', 'columna', 'promos')) $pdo->exec('ALTER TABLE precios ADD COLUMN promos VARCHAR(600) NULL');
+    preparar_lecturas($pdo);
+    guardar_ajuste($pdo, 'esquema', '7');
 }
 
 function guardar_ajuste(PDO $pdo, string $clave, string $valor): void {

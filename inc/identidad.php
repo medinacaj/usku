@@ -446,11 +446,13 @@ function ofertas_canonicas(PDO $pdo, string $canonico, ?string $variante = null)
         LEFT JOIN comercios c ON c.id = o.comercio_id
         WHERE o.identidad IN ('mismo_ean', 'revisada', 'automatica') AND COALESCE(c.activo, 1) = 1 AND p.canonico_id = ?" . ($variante ? ' AND p.variante_id = ?' : '') . ' ORDER BY o.id');
     $st->execute($variante ? [$canonico, $variante] : [$canonico]);
-    $pr = $pdo->prepare('SELECT precio_clp, tipo, stock, comuna, capturado FROM precios WHERE oferta_id = ? AND producto_id = ? ORDER BY capturado DESC, id DESC LIMIT 1');
+    $pr = $pdo->prepare('SELECT precio_clp, tipo, stock, comuna, capturado, promos FROM precios WHERE oferta_id = ? AND producto_id = ? ORDER BY capturado DESC, id DESC LIMIT 1');
     $out = [];
     foreach ($st->fetchAll() as $o) {
         $pr->execute([$o['oferta_id'], $o['producto_id']]); $x = $pr->fetch() ?: null; $limite = date('Y-m-d H:i:s', time() - (int)$o['dias'] * 86400);
         $out[] = ['merchant' => $o['tienda'], 'variant_id' => $o['variante_id'], 'variant_name' => nombre_producto($o), 'gtin' => $o['ean'], 'price' => $x ? (int)$x['precio_clp'] : null, 'currency' => 'CLP', 'price_type' => $x['tipo'] ?? null,
+            // «price» es siempre el de una unidad para cualquiera; acá van las ofertas con condiciones
+            'conditional_offers' => array_map(function ($c) { return ['quantity' => $c['cantidad'], 'total' => $c['total'], 'unit_price' => $c['unidad'], 'eligibility' => ['todos' => 'ANYONE', 'club' => 'CLUB_UNIMARC', 'prime' => 'JUMBO_PRIME', 'tarjeta' => 'CENCOSUD_CARD'][$c['quien']] ?? 'OTHER']; }, promos_de($x['promos'] ?? null)),
             'in_stock' => ['disponible' => true, 'sin_stock' => false][$x['stock'] ?? ''] ?? null, 'location' => $x['comuna'] ?? null, 'captured_at' => $x ? date('c', strtotime($x['capturado'])) : null,
             'price_is_current' => $x ? $x['capturado'] >= $limite : null, 'match' => $o['identidad'] === 'mismo_ean' ? 'EXACT_GTIN' : ($o['identidad'] === 'automatica' ? 'AUTOMATIC' : 'MANUAL'), 'url' => $o['url']];
     }

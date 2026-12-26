@@ -13,11 +13,14 @@ function limpiar(): void { $p = db(); $p->exec("DELETE FROM ofertas WHERE sku_co
 function art(string $dir, string $n, string $m, $p, array $x = []): array { return $x + ['dir' => $dir, 'nombre' => $n, 'marca' => $m, 'precio' => $p, 'lista' => $p, 'kg' => false]; }
 /* Los dos formatos copian lo observado en las tiendas el 2026-12-22 */
 function como_api(array $a): array { return ['slug' => $a['dir'], 'brand' => $a['marca'], 'categoryNames' => ['Experiencias Jumbo', 'Despensa', 'Fideos'], 'collections' => ['77', '900'], 'isMarketplace' => false,
-    'items' => [['skuId' => '1', 'name' => $a['nombre'], 'price' => $a['precio'], 'listPrice' => $a['lista'], 'measurementUnit' => $a['kg'] ? 'kg' : 'un', 'unitMultiplier' => $a['kg'] ? 0.5 : 1, 'stock' => true]]]; }
+    'items' => [['skuId' => '1', 'name' => $a['nombre'], 'price' => $a['precio'], 'listPrice' => $a['lista'], 'measurementUnit' => $a['kg'] ? 'kg' : 'un', 'unitMultiplier' => $a['kg'] ? 0.5 : 1, 'stock' => true, 'promotions' => $a['promos'] ?? []]]]; }
 function como_pagina(array $as): string { return '<html><script type="application/ld+json">{"@type":"BreadcrumbList"}</script><script type="application/ld+json">' . json_encode(['@type' => 'ItemList', 'itemListElement' => array_map(fn($a) => ['item' => ['@type' => 'Product', 'name' => $a['nombre'], 'url' => 'https://www.santaisabel.cl/' . $a['dir'] . '/p',
-    'brand' => ['name' => $a['marca']], 'offers' => ['priceCurrency' => 'CLP', 'price' => $a['precio'], 'availability' => 'https://schema.org/InStock', 'priceSpecification' => [['price' => $a['precio']], ['price' => $a['lista'], 'priceType' => 'https://schema.org/StrikethroughPrice']]]]], $as)]) . '</script></html>'; }
+    'brand' => ['name' => $a['marca']], 'offers' => ['priceCurrency' => 'CLP', 'price' => $a['precio'], 'availability' => 'https://schema.org/InStock', 'priceSpecification' => [['price' => $a['precio']], ['price' => $a['lista'], 'priceType' => 'https://schema.org/StrikethroughPrice']]]]], $as)]) . '</script>' . tarjetas($as) . '</html>'; }
+/* Los datos con que la página de Santa Isabel dibuja sus tarjetas, repartidos en trozos como hace la tienda (2026-12-26) */
+function tarjetas(array $as): string { $s = ''; foreach ($as as $a) $s .= '{"product":{"slug":"' . $a['dir'] . '","items":[{"skuId":"1","price":1' . (isset($a['sinPromos']) ? '' : ',"promotions":' . json_encode($a['promos'] ?? [], JSON_UNESCAPED_SLASHES)) . ',"pill":"$undefined"}]}}';
+    return implode('', array_map(fn($x) => '<script>self.__next_f.push([1,' . json_encode($x) . '])</script>', mb_str_split($s, 97))); }
 /* Unimarc: bloque JSON dentro de la página, 50 por página contando los agotados */
-function como_datos(array $as, int $total): string { return '<html><script id="__NEXT_DATA__" type="application/json">' . json_encode(['props' => ['pageProps' => ['dehydratedState' => ['queries' => [['state' => ['data' => ['resource' => (string)$total, 'notAvailableProducts' => [], 'availableProducts' => array_map(fn($a) => [
+function como_datos(array $as, int $total): string { return '<html><script id="__NEXT_DATA__" type="application/json">' . json_encode(['props' => ['pageProps' => ['dehydratedState' => ['queries' => [['state' => ['data' => ['resource' => (string)$total, 'notAvailableProducts' => $GLOBALS['AGOTADOS'] ?? [], 'availableProducts' => array_map(fn($a) => [
     'name' => $a['nombre'], 'brand' => $a['marca'], 'slug' => '/' . $a['dir'] . '/p', 'ean' => $a['ean'] ?? '', 'measurementUnit' => $a['kg'] ? 'kg' : 'un', 'unitMultiplier' => 1, 'categories' => ['/Despensa/Fideos/'],
     'sellers' => [['price' => 1, 'availableQuantity' => 10000]], 'priceDetail' => ($a['promo'] ?? []) + ['promotionType' => '', 'listPrice' => '$' . number_format($a['lista'], 0, ',', '.'), 'discountPrice' => '']], $as)]]]]]]]]) . '</script></html>'; }
 $ROB = [404, ''];
@@ -101,6 +104,18 @@ prueba('precio normal', 1990, $pd([]));
 prueba('rebaja para cualquiera', 1500, $pd(['promotionType' => 'percentage', 'discountPrice' => '$1.500', 'promotionalTag' => ['text' => 'Exclusivo .cl']]));
 prueba('precio de socios no vale', 1990, $pd(['promotionType' => 'percentage', 'discountPrice' => '$1.500', 'promotionalTag' => ['text' => 'Club Unimarc']]));
 prueba('«lleva 2» no vale', 1990, $pd(['promotionType' => 'mx$', 'discountPrice' => '2 x $3.000']));
+prueba('rebaja directa para cualquiera', 1500, $pd(['promotionType' => 'price', 'discountPrice' => '$1.500', 'promotionalTag' => ['text' => 'Exclusivo .cl']]));
+$pp = fn(array $promo) => producto_datos(['name' => 'A 1 L', 'slug' => '/a/p', 'measurementUnit' => 'un', 'unitMultiplier' => 1, 'priceDetail' => $promo + ['listPrice' => '$1.990']])['promos'];
+$CLUB = ['promotionalTag' => ['text' => 'Club Unimarc']]; $LINEA = ['promotionalTag' => ['text' => 'Exclusivo .cl']];
+prueba('precio de socios, aparte', [['cantidad' => 1, 'total' => 1500, 'quien' => 'club']], $pp($CLUB + ['promotionType' => 'percentage', 'discountPrice' => '$1.500']));
+prueba('socios con rebaja directa', [['cantidad' => 1, 'total' => 1500, 'quien' => 'club']], $pp($CLUB + ['promotionType' => 'price', 'discountPrice' => '$1.500']));
+prueba('«lleva 2» para cualquiera', [['cantidad' => 2, 'total' => 3000, 'quien' => 'todos']], $pp($LINEA + ['promotionType' => 'mx$', 'discountPrice' => '2 x $3.000', 'itemsRequiredForPromotion' => 2]));
+prueba('«lleva 4» de socios', [['cantidad' => 4, 'total' => 5150, 'quien' => 'club']], $pp($CLUB + ['promotionType' => 'mx$', 'discountPrice' => '4 x $5.150']));
+prueba('condición desconocida o con medio de pago no se guarda', [[], [], []], [$pp(['promotionalTag' => ['text' => 'Otra cosa'], 'promotionType' => 'percentage', 'discountPrice' => '$1.500']), $pp($CLUB + ['paymentMethod' => ['x'], 'promotionType' => 'percentage', 'discountPrice' => '$1.500']), $pp([])]);
+prueba('oferta que no rebaja no se guarda', [], $pp($CLUB + ['promotionType' => 'mx$', 'discountPrice' => '2 x $3.980']));
+$pc = fn(string $tipo, int $v, int $u, int $n, string $pago = 'ALL', string $quien = 'ALL') => ['id' => 'a[b', 'name' => 'Con "comillas" ] y \\', 'type' => $tipo, 'value' => $v, 'unitPrice' => $u, 'mQuantity' => $n, 'nQuantity' => 0, 'paymentMethods' => $pago, 'userProperties' => $quien];
+prueba('Jumbo: todas sus formas', [['cantidad' => 4, 'total' => 4290, 'quien' => 'prime'], ['cantidad' => 1, 'total' => 1000, 'quien' => 'tarjeta'], ['cantidad' => 4, 'total' => 5000, 'quien' => 'todos']],
+    promociones_cencosud([$pc('nominal', 0, 1300, 1), $pc('mxn', 4290, 1073, 4, 'ALL', 'PRIME_USER'), $pc('mx', 5000, 1250, 4), $pc('mx', 5100, 1275, 4), $pc('percentual', 25, 1000, 1, 'CENCOSUD_CARD'), $pc('mx', 100, 50, 2, 'OTRA'), $pc('nuevo', 100, 50, 2), 'x'], 1300));
 limpiar();
 $tiendas = ['jumbo' => [art('J1', 'Yogurt Batido Quillay Frutilla 120 g', 'Quillay', 300), art('J2', 'Leche Boldo Chocolate 1 L', 'Boldo', 1200), art('J3', 'Jalea Boldo Limón 100 g', 'Boldo', 250), art('J4', 'Jalea Boldo Limón 100 g', 'Boldo', 260), art('J5', 'Arroz Boldo Grado 1 1 kg', 'Boldo', 1500)], 'santaisabel' => ['despensa' => [art('J1', 'Yogurt Batido Quillay Frutilla 120 g', 'Quillay', 310)]]];
 leer_ofertas($pdo, 60); $antes = of('J1', 'Jumbo')['producto_id'];
@@ -117,6 +132,26 @@ prueba('dos artículos iguales de Jumbo no quedan en una ficha', false, of('J3',
 prueba('código interno de la tienda no se guarda', null, producto(of('U4', 'Unimarc')['producto_id'])['ean']); prueba('Unimarc al peso se omite', null, of('U5', 'Unimarc'));
 $n = (int)$pdo->query('SELECT COUNT(*) FROM productos')->fetchColumn(); otra_vez(); leer_ofertas($pdo, 60);
 prueba('releer con Unimarc no cambia nada', [$n, $u], [(int)$pdo->query('SELECT COUNT(*) FROM productos')->fetchColumn(), of('J1', 'Jumbo')['producto_id']]);
+// Ofertas con condiciones: se guardan junto al precio, quedan en el historial al cambiar y no compiten como mejor precio
+limpiar();
+$tiendas = ['jumbo' => [art('X1', 'Leche Quillay Entera 1 L', 'Quillay', 1300, ['promos' => [$pc('mxn', 3900, 975, 4, 'ALL', 'PRIME_USER')]])], 'santaisabel' => ['despensa' => [art('S0', 'Té Quillay Negro 20 un', 'Quillay', 900, ['promos' => [$pc('mx', 1000, 500, 2)]]), art('S7', 'Té Quillay Rojo 20 un', 'Quillay', 900, ['sinPromos' => 1]), art('X2', 'Leche Quillay Entera 1 L', 'Quillay', 1290, ['promos' => [$pc('mx', 4800, 1200, 4)]])]],
+    'unimarc' => ['despensa' => [art('X3', 'Leche Quillay entera 1 L', 'Quillay', 1350, ['ean' => cod(31), 'promo' => ['promotionType' => 'percentage', 'discountPrice' => '$1.190'] + $CLUB])]]];
+$ag = fn(string $n, string $ean, string $lista, array $x = []) => $x + ['name' => $n, 'brand' => 'Quillay', 'slug' => '/' . normalizar($ean . 'ag') . '/p', 'ean' => $ean, 'measurementUnit' => '', 'unitMultiplier' => 0, 'categories' => ['/Despensa/'], 'sellers' => [['availableQuantity' => 0]], 'priceDetail' => ['promotionType' => 'percentage', 'listPrice' => $lista, 'discountPrice' => '$10', 'promotionalTag' => ['text' => 'Pronto disponible']]];
+$GLOBALS['AGOTADOS'] = [$ag('Leche Quillay avena 1 L', cod(41), '$1.700'), $ag('Leche Quillay soya 1 L', cod(42), '$0'), $ag('Palta Quillay kg', '2050000000003', '$5.000'), $ag('Carne Quillay kg', cod(43), '$5.000', ['measurementUnit' => 'kg'])];
+otra_vez(); leer_ofertas($pdo, 60); $GLOBALS['AGOTADOS'] = [];
+$ju = fn(string $sku, string $t): array => array_map(fn($x) => promos_de($x), $pdo->query('SELECT promos FROM precios WHERE oferta_id = ' . (int)of($sku, $t)['id'] . ' ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+prueba('Jumbo Prime guardado', [[['cantidad' => 4, 'total' => 3900, 'quien' => 'prime', 'unidad' => 975]]], $ju('X1', 'Jumbo'));
+prueba('Santa Isabel «lleva 4» guardado', [[['cantidad' => 4, 'total' => 4800, 'quien' => 'todos', 'unidad' => 1200]]], $ju('X2', 'Santa Isabel'));
+prueba('sin datos de ofertas no hereda las del producto anterior', [[]], $ju('S7', 'Santa Isabel'));
+$p = producto(of('X3', 'Unimarc')['producto_id']); $ofs = ofertas_canonicas($pdo, $p['canonico_id'], $p['variante_id']); $m = mejor_oferta($ofs);
+prueba('mejor precio sigue siendo el de cualquiera', ['Santa Isabel', 1290, 3], [$m['merchant'], $m['price'], count($ofs)]);
+prueba('la API informa quién puede usarla', [['quantity' => 1, 'total' => 1190, 'unit_price' => 1190, 'eligibility' => 'CLUB_UNIMARC']], array_column($ofs, 'conditional_offers', 'merchant')['Unimarc']);
+prueba('la web recibe la oferta', 1190, array_column(observaciones_js([$p['id']]), null, 'tienda')['Unimarc']['precios'][0]['promos'][0]['total']);
+$ago = $pdo->query("SELECT o.titulo, p.precio_clp, p.stock, p.promos FROM ofertas o JOIN precios p ON p.oferta_id = o.id WHERE p.stock = 'sin_stock'")->fetchAll();
+prueba('agotado con precio y código se guarda; sin precio o al peso, no', [['titulo' => 'Leche Quillay avena 1 L', 'precio_clp' => 1700, 'stock' => 'sin_stock', 'promos' => null]], $ago);
+otra_vez(); leer_ofertas($pdo, 60); prueba('misma oferta no se duplica', 1, count($ju('X1', 'Jumbo')));
+$tiendas['jumbo'][0]['promos'] = []; otra_vez(); leer_ofertas($pdo, 60); prueba('fin de la oferta queda en el historial', [1, 0], array_map('count', $ju('X1', 'Jumbo')));
+limpiar();
 // Una ficha del catálogo abierto con otro nombre: el código de barras la ubica y Jumbo se une por el nombre que usa Unimarc
 $pdo->exec("INSERT INTO productos (id, rubro, categoria, marca, nombre, ean, contenido, unidad, unidades, origen, busqueda, actualizado) VALUES ('EAN-PRUEBA','Despensa','x','Boldo','Bebida láctea con cacao','" . cod(21) . "',1000,'ml',1,'abierto','bebida lactea con cacao boldo',NOW())");
 $tiendas = ['jumbo' => [art('K1', 'Leche Boldo Cacao 1 L', 'Boldo', 1000)], 'unimarc' => ['despensa' => [art('V1', 'Leche Boldo sabor cacao 1 L', 'Boldo', 990, ['ean' => cod(21)])]]];
@@ -143,6 +178,11 @@ $recorrer = function (string $k) use (&$pedidos): array { $v = []; $pedidos = []
 prueba('catálogo mayor que el tope, completo', [10300, 104], $recorrer('jumbo'));
 prueba('nunca pide más de 100 por consulta', 100, max(array_map(fn($p) => $p[1]['to'] - $p[1]['from'], $pedidos)));
 prueba('categoría de varias páginas, completa', 80, $recorrer('santaisabel')[0]);
+// Una página intermedia con 39 no es la última: lo dice el total
+$red = $GLOBALS['USKU_RED']; $GLOBALS['USKU_RED'] = function (string $u, ?array $q) { preg_match('/page=(\d+)/', $u, $m); $n = (int)($m[1] ?? 1); return [200, $n > 3 ? '<html></html>' : como_pagina(array_map(fn($i) => art("N$n-$i", "Cloro Tipo$n$i 1 L", 'Boldo', 500), range(1, [1 => 40, 39, 40][$n]))) . '<p>120<!-- --> productos</p>']; };
+$c = 0; for ($i = 1; $i < 9; $i++) { $x = leer_pagina(TIENDAS_AUTO['santaisabel'], 'limpieza', $i, ''); $c += count($x['productos']); if ($x['fin']) break; }
+prueba('página intermedia incompleta no corta la lectura', [119, 4], [$c, $i]);
+$GLOBALS['USKU_RED'] = $red;
 
 limpiar(); $estado = 403; $pedidos = []; leer_ofertas($pdo, 60);
 prueba('si la tienda bloquea, un solo intento', 3, count($pedidos));
