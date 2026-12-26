@@ -104,6 +104,11 @@ function anotar(string $dir, array $estado, string $linea): void {
     file_put_contents("$dir/registro.txt", date('Y-m-d H:i:s') . " $linea\n", FILE_APPEND);
 }
 
+/* Última consulta a GitHub, para ver desde api/v1/version.php si el hosting sigue leyendo bien. Nunca guarda la clave */
+function anotar_revision(string $dir, bool $con_clave, ?string $error): void {
+    if (is_dir($dir)) escribir("$dir/revision.json", json_encode(['revisada' => date('c'), 'con_clave' => $con_clave, 'error' => $error], JSON_UNESCAPED_UNICODE));
+}
+
 /* $comprobar abre la versión nueva y falla si no funciona. Devuelve null si no había nada que hacer */
 function actualizar(string $sitio, string $dir, callable $version, callable $paquete, callable $comprobar): ?string {
     if (!is_file("$sitio/inc/config.php")) throw new RuntimeException('USKU no está instalado en esta carpeta.');
@@ -150,7 +155,9 @@ try {
         require $sitio . '/inc/bootstrap.php';
         \db()->query('SELECT COUNT(*) FROM productos')->fetchColumn(); // conecta y aplica los cambios de la base
     });
+    anotar_revision($dir, (bool)$token, null);
 } catch (SinRed $e) {
+    anotar_revision($dir, (bool)$token, $e->getMessage());
     if (is_dir($dir)) file_put_contents("$dir/registro.txt", date('Y-m-d H:i:s') . ' ' . $e->getMessage() . "\n", FILE_APPEND);
     exit(1);
 } catch (Throwable $e) { echo 'USKU no se actualizó: ' . $e->getMessage() . " El sitio sigue con la versión anterior.\n"; exit(1); }
